@@ -61,9 +61,11 @@ Swagger UI: http://localhost:8000/ (ReDoc: http://localhost:8000/redoc)
 | -------- | ---- | ----------- |
 | `POST /api/auth/signup` | none | Body `{name, email, password}` (password 8-72 chars). Creates a `customer` user. |
 | `POST /api/auth/login` | none | Body `{email, password}`. Returns `data.idToken`. |
-| `POST /api/auth/logout` | Bearer | Revokes the token (stored in `revoked_tokens` until it expires). |
+| `POST /api/auth/logout` | `skey` header | Revokes the token (stored in `revoked_tokens` until it expires). |
 
-Send the token as `Authorization: Bearer <idToken>`. Generate a secret with
+Send the `idToken` in a request header named `skey` (no `Bearer` prefix).
+
+Generate a `JWT_SECRET` with
 `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 
 ## Database schema

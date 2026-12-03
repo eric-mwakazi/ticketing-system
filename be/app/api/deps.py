@@ -2,34 +2,32 @@ from typing import Annotated, Any
 
 import jwt
 from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security import APIKeyHeader
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import RevokedToken, User
 from app.security import decode_token
 
-bearer = HTTPBearer(auto_error=False)
+skey_header = APIKeyHeader(
+    name="skey", auto_error=False, description="idToken from login"
+)
 
 DbSession = Annotated[Session, Depends(get_db)]
 
 
 def _unauthorized(detail: str = "Invalid or expired token") -> HTTPException:
-    return HTTPException(
-        status.HTTP_401_UNAUTHORIZED,
-        detail,
-        headers={"WWW-Authenticate": "Bearer"},
-    )
+    return HTTPException(status.HTTP_401_UNAUTHORIZED, detail)
 
 
 def get_token_claims(
-    creds: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    token: Annotated[str | None, Depends(skey_header)],
     db: DbSession,
 ) -> dict[str, Any]:
-    if creds is None:
+    if not token:
         raise _unauthorized("Not authenticated")
     try:
-        claims = decode_token(creds.credentials)
+        claims = decode_token(token)
     except jwt.InvalidTokenError:
         raise _unauthorized() from None
     if db.get(RevokedToken, claims["jti"]) is not None:
