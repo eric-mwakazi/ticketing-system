@@ -26,6 +26,8 @@ Settings are read from `.env` (loaded with `python-dotenv`) via `os.getenv`.
 | `APP_HOST`     | `0.0.0.0`                    | Host the server binds to    |
 | `APP_PORT`     | `8000`                       | Port the server listens on  |
 | `DATABASE_URL` | `sqlite:///./ticketing.db`   | SQLAlchemy database URL (required) |
+| `JWT_SECRET`   | none (required)              | Secret used to sign tokens  |
+| `JWT_EXPIRE_MINUTES` | `60`                  | Token lifetime              |
 | `LOG_LEVEL`    | `INFO`                       | Logging level               |
 
 To use PostgreSQL instead, set:
@@ -52,6 +54,17 @@ curl http://localhost:8000/api/healthz
 ```
 
 Swagger UI: http://localhost:8000/ (ReDoc: http://localhost:8000/redoc)
+
+## Auth
+
+| Endpoint | Auth | Description |
+| -------- | ---- | ----------- |
+| `POST /api/auth/signup` | none | Body `{name, email, password}` (password 8-72 chars). Creates a `customer` user. |
+| `POST /api/auth/login` | none | Body `{email, password}`. Returns `data.idToken`. |
+| `POST /api/auth/logout` | Bearer | Revokes the token (stored in `revoked_tokens` until it expires). |
+
+Send the token as `Authorization: Bearer <idToken>`. Generate a secret with
+`python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 
 ## Database schema
 
