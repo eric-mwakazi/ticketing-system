@@ -4,9 +4,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app import models  # noqa: F401  (registers tables with Base)
 from app.api import health
 from app.database import Base, check_connection, engine
 from app.logging_config import setup_logging
+
+"""
+Main application entry point for the Ticketing System.
+"""
 
 setup_logging()
 

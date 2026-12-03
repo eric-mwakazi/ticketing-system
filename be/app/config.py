@@ -4,7 +4,9 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-
+"""
+Application configuration settings.
+"""
 def _required(name: str) -> str:
     value = os.getenv(name)
     if not value:
