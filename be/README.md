@@ -53,6 +53,68 @@ curl http://localhost:8000/api/healthz
 
 Swagger UI: http://localhost:8000/ (ReDoc: http://localhost:8000/redoc)
 
+## Database schema
+
+Tables are created automatically on every start if they don't exist.
+Existing tables are not altered.
+
+### Relations
+
+```mermaid
+erDiagram
+    USERS ||--o{ TICKETS : "creates (created_by_id)"
+    USERS |o--o{ TICKETS : "is assigned (assigned_to_id)"
+    TICKETS ||--o{ TICKET_STATUS_HISTORY : "has"
+    USERS ||--o{ TICKET_STATUS_HISTORY : "changed_by_id"
+
+    USERS {
+        int id PK
+        string name
+        string email UK
+        string password_hash
+        string role "customer | support | admin"
+        bool is_available
+        datetime created_at
+    }
+    TICKETS {
+        int id PK
+        string title
+        text description
+        string status "todo | in_progress | in_review | closed"
+        int created_by_id FK
+        int assigned_to_id FK "nullable"
+        datetime created_at
+        datetime updated_at
+        datetime closed_at "nullable"
+    }
+    TICKET_STATUS_HISTORY {
+        int id PK
+        int ticket_id FK
+        string from_status "nullable"
+        string to_status
+        int changed_by_id FK
+        datetime changed_at
+    }
+```
+
+### Ticket flow
+
+```mermaid
+flowchart LR
+    A([User logs in]) --> B[Files a ticket]
+    B --> C{Available<br/>support person?}
+    C -- yes --> D[Assign to support user<br/>assigned_to_id set]
+    C -- no --> E[Stays unassigned]
+    D --> F[todo]
+    E --> F
+    F --> G[in_progress]
+    G --> H[in_review]
+    H --> I[closed]
+    H -. changes needed .-> G
+```
+
+Every status change adds a row to `ticket_status_history`.
+
 ## Style and type checks
 
 Ruff (lint + format, 80 char lines) and mypy (strict):
