@@ -13,6 +13,8 @@ if TYPE_CHECKING:
 """
 User model.
 """
+
+
 class User(Base):
     __tablename__ = "users"
 

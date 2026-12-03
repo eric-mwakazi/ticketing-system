@@ -10,6 +10,8 @@ from app.models.user import User
 """
 Ticket and TicketStatusHistory models.
 """
+
+
 class Ticket(Base):
     __tablename__ = "tickets"
 
