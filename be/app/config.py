@@ -23,5 +23,7 @@ class Settings:
     jwt_secret: str = _required("JWT_SECRET")
     jwt_expire_minutes: int = int(os.getenv("JWT_EXPIRE_MINUTES", "60"))
 
+    max_upload_mb: int = int(os.getenv("MAX_UPLOAD_MB", "100"))
+
 
 settings = Settings()
