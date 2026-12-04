@@ -8,7 +8,8 @@ import os
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from pydantic import BaseModel, Field
 
 import app.api.utils as utils
 from app import storage
@@ -75,12 +76,14 @@ def post_file(
     )
 
 
-@router.get("/getsaskey")
-def get_sas_key(
-    user: CurrentUser,
-    url: Annotated[str, Query(description="Object URL returned by upload")],
-) -> dict[str, Any]:
+class SasRequest(BaseModel):
+    url: str = Field(description="Object URL returned by upload")
+
+
+@router.post("/getsaskey")
+def get_sas_key(user: CurrentUser, body: SasRequest) -> dict[str, Any]:
     """Return a short-lived read-only URL (presigned) for an uploaded file."""
+    url = body.url
     try:
         key = storage.key_from_url(url)
         if key is None:

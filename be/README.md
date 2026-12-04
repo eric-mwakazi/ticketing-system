@@ -78,7 +78,7 @@ Both endpoints need the `skey` header.
 | Endpoint | Description |
 | -------- | ----------- |
 | `POST /api/files/postfile` | Multipart field `file`. Allowed: jpg, png, gif, webp, pdf, mp4, webm, mov. Returns `data.url` (object URL, not directly readable). |
-| `GET /api/files/getsaskey?url=<object url>` | Returns `data.sasUrl` (a presigned URL, open this) and `data.expiresAt`. Read-only, short-lived. |
+| `POST /api/files/getsaskey` with JSON body `{"url": "<object url>"}` | Returns `data.sasUrl` (a presigned URL, open this) and `data.expiresAt`. Read-only, short-lived. |
 
 Objects are stored as `<userId>/<uuid>.<ext>` in the bucket. Customers can
 only get a URL for their own uploads; support and admin users can get one for
