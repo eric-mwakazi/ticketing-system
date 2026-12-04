@@ -47,7 +47,12 @@ def _fast_bcrypt() -> Iterator[None]:
 @pytest.fixture(autouse=True)
 def _clean_storage_state(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """No S3/SSM settings leak between tests (or in from a local .env)."""
-    for name in (*storage._SETTING_NAMES, "SSM_PARAMETER_PREFIX"):
+    for name in (
+        *storage._SETTING_NAMES,
+        "SSM_PARAMETER_PREFIX",
+        "AWS_REGION",  # a local .env may set these; tests must not see them
+        "AWS_PROFILE",
+    ):
         monkeypatch.delenv(name, raising=False)
     storage._cached_config = None
     yield

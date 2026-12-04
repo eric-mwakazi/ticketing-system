@@ -1,0 +1,80 @@
+variable "aws_region" {
+  description = "AWS region for the bucket and the SSM parameters."
+  type        = string
+  default     = "us-east-1"
+}
+
+variable "project" {
+  description = "Project name, used in resource names and tags."
+  type        = string
+  default     = "ticketing"
+}
+
+variable "environment" {
+  description = "Environment name (dev, staging, prod)."
+  type        = string
+  default     = "dev"
+}
+
+variable "bucket_name" {
+  description = "S3 bucket name. Leave empty to use <project>-<environment>-attachments-<account id>."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.bucket_name == "" || can(regex("^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$", var.bucket_name))
+    error_message = "bucket_name must be 3-63 characters: lowercase letters, numbers, dots and hyphens."
+  }
+}
+
+variable "force_destroy" {
+  description = "Allow terraform destroy to delete the bucket even if it contains files."
+  type        = bool
+  default     = false
+}
+
+variable "presign_expire_minutes" {
+  description = "Lifetime of presigned download URLs, stored in S3_PRESIGN_EXPIRE_MINUTES."
+  type        = number
+  default     = 15
+
+  validation {
+    condition     = var.presign_expire_minutes >= 1 && var.presign_expire_minutes <= 10080
+    error_message = "presign_expire_minutes must be between 1 and 10080 (7 days)."
+  }
+}
+
+variable "ssm_parameter_prefix" {
+  description = "Parameter Store path for the app settings. The backend's SSM_PARAMETER_PREFIX must match."
+  type        = string
+  default     = "/ticketing"
+
+  validation {
+    condition     = can(regex("^/[A-Za-z0-9_.\\-]+[A-Za-z0-9_.\\-/]*$", var.ssm_parameter_prefix))
+    error_message = "ssm_parameter_prefix must start with / and contain only letters, numbers, . _ - and /. A trailing / is ignored."
+  }
+}
+
+variable "abort_incomplete_upload_days" {
+  description = "Delete unfinished multipart uploads after this many days."
+  type        = number
+  default     = 7
+}
+
+variable "create_app_access_key" {
+  description = "Create an IAM user and access key for the backend and store them in Parameter Store as S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY. Off by default: use your AWS profile locally and an IAM role on EC2. The secret ends up in Terraform state."
+  type        = bool
+  default     = false
+}
+
+variable "noncurrent_version_days" {
+  description = "Delete old object versions this many days after they are replaced or deleted."
+  type        = number
+  default     = 30
+}
+
+variable "access_log_retention_days" {
+  description = "Delete S3 access logs after this many days."
+  type        = number
+  default     = 90
+}
