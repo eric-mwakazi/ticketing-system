@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars and adjust. terraform.tfvars is git-ignored.
+aws_region  = "us-east-1"
+project     = "ticketing"
+environment = "dev"
+
+# bucket_name            = ""   # default: <project>-<environment>-attachments-<account id>
+# presign_expire_minutes = 15
+# ssm_parameter_prefix   = "/ticketing"
+# force_destroy          = false  # true only for throwaway environments; apply it before terraform destroy
+# create_app_access_key  = false  # true only if you want a static key stored in Parameter Store

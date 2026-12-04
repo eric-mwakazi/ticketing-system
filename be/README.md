@@ -83,7 +83,8 @@ Both endpoints need the `skey` header.
 Objects are stored as `<userId>/<uuid>.<ext>` in the bucket. Customers can
 only get a URL for their own uploads; support and admin users can get one for
 any file. Keep the bucket private (Block Public Access on). The bucket must
-already exist.
+already exist; `Infra/Provision` creates it. For connecting locally and on
+EC2 see `Infra/Provision/CONNECTING.md`.
 
 ### Settings
 
