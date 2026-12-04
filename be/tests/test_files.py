@@ -165,7 +165,7 @@ def _uploaded_url(client: TestClient, headers: Headers) -> str:
 
 
 def test_sas_requires_auth(client: TestClient, s3: Any) -> None:
-    res = client.get(SAS, params={"url": "x"})
+    res = client.post(SAS, json={"url": "x"})
 
     assert res.status_code == 401
 
@@ -175,7 +175,7 @@ def test_sas_returns_url_that_opens_the_file(
 ) -> None:
     url = _uploaded_url(client, user_headers)
 
-    res = client.get(SAS, params={"url": url}, headers=user_headers)
+    res = client.post(SAS, json={"url": url}, headers=user_headers)
 
     assert res.status_code == 200
     data = res.json()["data"]
@@ -191,7 +191,7 @@ def test_sas_expiry_follows_setting(
     monkeypatch.setenv("S3_PRESIGN_EXPIRE_MINUTES", "5")
     url = _uploaded_url(client, user_headers)
 
-    res = client.get(SAS, params={"url": url}, headers=user_headers)
+    res = client.post(SAS, json={"url": url}, headers=user_headers)
 
     assert "X-Amz-Expires=300" in res.json()["data"]["sasUrl"]
 
@@ -201,7 +201,7 @@ def test_sas_accepts_url_with_existing_query_string(
 ) -> None:
     url = _uploaded_url(client, user_headers) + "?X-Amz-Signature=old"
 
-    res = client.get(SAS, params={"url": url}, headers=user_headers)
+    res = client.post(SAS, json={"url": url}, headers=user_headers)
 
     assert res.status_code == 200
 
@@ -214,7 +214,7 @@ def test_customer_cannot_get_url_for_another_users_file(
 ) -> None:
     url = _uploaded_url(client, user_headers)
 
-    res = client.get(SAS, params={"url": url}, headers=other_headers)
+    res = client.post(SAS, json={"url": url}, headers=other_headers)
 
     assert res.status_code == 403
     assert res.json()["message"] == "Access denied"
@@ -228,7 +228,7 @@ def test_support_user_can_get_url_for_any_file(
 ) -> None:
     url = _uploaded_url(client, user_headers)
 
-    res = client.get(SAS, params={"url": url}, headers=support_headers)
+    res = client.post(SAS, json={"url": url}, headers=support_headers)
 
     assert res.status_code == 200
 
@@ -241,7 +241,7 @@ def test_sas_rejects_url_outside_our_bucket(
         "https://other-bucket.s3.eu-west-1.amazonaws.com/1/photo.png",
         "not a url",
     ):
-        res = client.get(SAS, params={"url": url}, headers=user_headers)
+        res = client.post(SAS, json={"url": url}, headers=user_headers)
         assert res.status_code == 400, url
         assert res.json()["message"] == "Invalid file URL"
 
@@ -251,7 +251,7 @@ def test_sas_rejects_path_traversal(
 ) -> None:
     url = f"https://{BUCKET}.s3.eu-west-1.amazonaws.com/1/../2/secret.png"
 
-    res = client.get(SAS, params={"url": url}, headers=user_headers)
+    res = client.post(SAS, json={"url": url}, headers=user_headers)
 
     assert res.status_code == 400
 
@@ -261,7 +261,7 @@ def test_sas_rejects_bucket_root_url(
 ) -> None:
     url = f"https://{BUCKET}.s3.eu-west-1.amazonaws.com/"
 
-    res = client.get(SAS, params={"url": url}, headers=user_headers)
+    res = client.post(SAS, json={"url": url}, headers=user_headers)
 
     assert res.status_code == 400
 
@@ -269,7 +269,7 @@ def test_sas_rejects_bucket_root_url(
 def test_sas_requires_url_parameter(
     client: TestClient, s3: Any, user_headers: Headers
 ) -> None:
-    res = client.get(SAS, headers=user_headers)
+    res = client.post(SAS, json={}, headers=user_headers)
 
     assert res.status_code == 422
 
@@ -277,9 +277,9 @@ def test_sas_requires_url_parameter(
 def test_sas_returns_503_when_storage_not_configured(
     client: TestClient, user_headers: Headers
 ) -> None:
-    res = client.get(
+    res = client.post(
         SAS,
-        params={"url": "https://b.s3.eu-west-1.amazonaws.com/1/a.png"},
+        json={"url": "https://b.s3.eu-west-1.amazonaws.com/1/a.png"},
         headers=user_headers,
     )
 
