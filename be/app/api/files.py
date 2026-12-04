@@ -1,6 +1,6 @@
 """
-File endpoints: upload attachments to Azure Blob Storage and get a
-read-only SAS key to open them.
+File endpoints: upload attachments to AWS S3 and get a short-lived
+read-only (presigned) URL to open them.
 """
 
 import logging
@@ -8,7 +8,6 @@ import os
 import uuid
 from typing import Annotated, Any
 
-from azure.core.exceptions import AzureError
 from fastapi import APIRouter, File, HTTPException, Query, UploadFile, status
 
 import app.api.utils as utils
@@ -28,7 +27,7 @@ def _storage_error(exc: Exception) -> HTTPException:
             status.HTTP_503_SERVICE_UNAVAILABLE,
             f"File storage is not configured. {exc}",
         )
-    logger.exception("Blob storage request failed")
+    logger.exception("S3 request failed")
     return HTTPException(status.HTTP_502_BAD_GATEWAY, "File storage error")
 
 
@@ -36,7 +35,7 @@ def _storage_error(exc: Exception) -> HTTPException:
 def post_file(
     user: CurrentUser, file: Annotated[UploadFile, File()]
 ) -> dict[str, Any]:
-    """Upload an image, PDF or video. Returns the blob URL."""
+    """Upload an image, PDF or video. Returns the object URL."""
     ext = os.path.splitext(file.filename or "")[1].lower()
     expected = storage.ALLOWED_TYPES.get(ext)
     if expected is None or file.content_type != expected:
@@ -58,13 +57,16 @@ def post_file(
         )
 
     # Prefix with the uploader's id so access can be checked later.
-    blob_name = f"{user.id}/{uuid.uuid4().hex}{ext}"
+    key = f"{user.id}/{uuid.uuid4().hex}{ext}"
     try:
-        url = storage.upload_blob(blob_name, file.file, expected)
-    except (storage.StorageNotConfiguredError, AzureError) as exc:
+        url = storage.upload_file(key, file.file, expected)
+    except (
+        storage.StorageNotConfiguredError,
+        *storage.STORAGE_ERRORS,
+    ) as exc:
         raise _storage_error(exc) from exc
 
-    logger.info("File uploaded: user=%s blob=%s", user.id, blob_name)
+    logger.info("File uploaded: user=%s key=%s", user.id, key)
     return utils.resp(
         status.HTTP_201_CREATED,
         "success",
@@ -76,30 +78,26 @@ def post_file(
 @router.get("/getsaskey")
 def get_sas_key(
     user: CurrentUser,
-    url: Annotated[str, Query(description="Blob URL returned by upload")],
+    url: Annotated[str, Query(description="Object URL returned by upload")],
 ) -> dict[str, Any]:
-    """Return a short-lived read-only SAS key (and ready-to-open URL)."""
+    """Return a short-lived read-only URL (presigned) for an uploaded file."""
     try:
-        blob_name = storage.blob_name_from_url(url)
-        if blob_name is None:
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid blob URL")
+        key = storage.key_from_url(url)
+        if key is None:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid file URL")
 
         # Customers may only open their own uploads; staff can open any.
-        owner = blob_name.split("/", 1)[0]
+        owner = key.split("/", 1)[0]
         if user.role == UserRole.CUSTOMER and owner != str(user.id):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Access denied")
 
-        token, expires_at = storage.create_read_sas(blob_name)
-    except storage.StorageNotConfiguredError as exc:
+        sas_url, expires_at = storage.create_presigned_url(key)
+    except (storage.StorageNotConfiguredError, *storage.STORAGE_ERRORS) as exc:
         raise _storage_error(exc) from exc
 
     return utils.resp(
         status.HTTP_200_OK,
         "success",
-        "sas key created",
-        {
-            "sasKey": token,
-            "sasUrl": f"{url.split('?', 1)[0]}?{token}",
-            "expiresAt": expires_at.isoformat(),
-        },
+        "sas url created",
+        {"sasUrl": sas_url, "expiresAt": expires_at.isoformat()},
     )

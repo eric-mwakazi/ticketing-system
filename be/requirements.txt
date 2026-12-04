@@ -6,6 +6,5 @@ python-dotenv>=1.0
 pyjwt>=2.9
 bcrypt>=4.2
 email-validator>=2.2
-requests
-azure-storage-blob>=12.22
+boto3>=1.35
 python-multipart>=0.0.9

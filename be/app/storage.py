@@ -1,25 +1,23 @@
 """
-Azure Blob Storage helpers: upload a file and create read-only SAS URLs.
+AWS S3 helpers: upload a file and create presigned read URLs.
+
+Settings are read from AWS Systems Manager Parameter Store (when
+SSM_PARAMETER_PREFIX is set), then from the environment, then defaults.
+AWS credentials for S3 come from the standard boto3 chain (IAM role,
+AWS_* env vars, ~/.aws) unless S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY
+are provided.
 """
 
-import contextlib
 import logging
 import os
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import BinaryIO
+from typing import Any, BinaryIO
 from urllib.parse import unquote
 
-import requests
-from azure.core.exceptions import ResourceExistsError
-from azure.storage.blob import (
-    BlobSasPermissions,
-    BlobServiceClient,
-    ContentSettings,
-    generate_blob_sas,
-)
-
-from app.api.utils import read_keyVault
+import boto3
+from botocore.config import Config
+from botocore.exceptions import BotoCoreError, ClientError
 
 logger = logging.getLogger(__name__)
 
@@ -36,127 +34,139 @@ ALLOWED_TYPES: dict[str, str] = {
     ".mov": "video/quicktime",
 }
 
+STORAGE_ERRORS = (BotoCoreError, ClientError)
+
 
 class StorageNotConfiguredError(RuntimeError):
-    """Blob settings could not be loaded from Key Vault."""
+    """S3 settings could not be loaded."""
 
 
 @dataclass(frozen=True)
-class BlobConfig:
-    url: str
-    account_name: str
-    account_key: str
-    container: str
-    sas_expire_minutes: int
+class S3Config:
+    bucket: str
+    url_prefix: str
+    presign_expire_minutes: int
+    client: Any
 
 
-_SECRET_NAMES = (
-    "BLOB_STORAGE_URL",
-    "BLOB_ACCOUNT_NAME",
-    "BLOB_ACCOUNT_KEY",
-    "BLOB_CONTAINER",
-    "BLOB_SAS_EXPIRE_MINUTES",
+_SETTING_NAMES = (
+    "S3_BUCKET",
+    "S3_REGION",
+    "S3_PRESIGN_EXPIRE_MINUTES",
+    "S3_ENDPOINT_URL",
+    "S3_ACCESS_KEY_ID",
+    "S3_SECRET_ACCESS_KEY",
 )
-_cached_config: BlobConfig | None = None
+_DEFAULTS = {"S3_PRESIGN_EXPIRE_MINUTES": "15"}
+_cached_config: S3Config | None = None
 
 
-_DEFAULTS = {
-    "BLOB_CONTAINER": "attachments",
-    "BLOB_SAS_EXPIRE_MINUTES": "15",
-}
+def _bootstrap_region() -> str | None:
+    return os.getenv("AWS_REGION") or os.getenv("AWS_DEFAULT_REGION")
 
 
-def _read_secret(name: str) -> str:
-    """Key Vault first, then the environment, then the built-in default."""
-    value = ""
-    if os.getenv("AZURE_KEY_VAULT_NAME"):
-        try:
-            value = read_keyVault(name)
-        except requests.RequestException:
-            logger.exception("Key Vault request failed for %s", name)
-    return value or os.getenv(name) or _DEFAULTS.get(name, "")
+def _from_parameter_store() -> dict[str, str]:
+    """Fetch all settings in one call. Returns {} if not set up or failing."""
+    prefix = os.getenv("SSM_PARAMETER_PREFIX")
+    if not prefix:
+        return {}
+    if not prefix.endswith("/"):
+        prefix += "/"
+    try:
+        ssm = boto3.client("ssm", region_name=_bootstrap_region())
+        result = ssm.get_parameters(
+            Names=[prefix + n for n in _SETTING_NAMES], WithDecryption=True
+        )
+    except STORAGE_ERRORS:
+        logger.exception("Parameter Store request failed")
+        return {}
+    return {p["Name"][len(prefix) :]: p["Value"] for p in result["Parameters"]}
 
 
-def _config() -> BlobConfig:
-    """Load all blob settings (cached once complete).
+def _config() -> S3Config:
+    """Load settings (cached once complete).
 
-    Raises StorageNotConfiguredError if any value is missing; callers turn
-    that into an error response. The server itself keeps running.
+    Raises StorageNotConfiguredError if something required is missing;
+    callers turn that into an error response and the server keeps running.
     """
     global _cached_config  # noqa: PLW0603
     if _cached_config is not None:
         return _cached_config
 
-    values = {name: _read_secret(name) for name in _SECRET_NAMES}
-    missing = [n.replace("_", "-") for n, v in values.items() if not v]
+    stored = _from_parameter_store()
+
+    def get(name: str) -> str:
+        return stored.get(name) or os.getenv(name) or _DEFAULTS.get(name, "")
+
+    bucket = get("S3_BUCKET")
+    region = get("S3_REGION") or _bootstrap_region() or ""
+    missing = [
+        n for n, v in (("S3_BUCKET", bucket), ("S3_REGION", region)) if not v
+    ]
     if missing:
         raise StorageNotConfiguredError(
-            "Missing in Key Vault or environment: " + ", ".join(missing)
+            "Missing in Parameter Store or environment: " + ", ".join(missing)
         )
     try:
-        expire = int(values["BLOB_SAS_EXPIRE_MINUTES"])
+        expire = int(get("S3_PRESIGN_EXPIRE_MINUTES"))
     except ValueError:
         raise StorageNotConfiguredError(
-            "BLOB-SAS-EXPIRE-MINUTES must be a number"
+            "S3_PRESIGN_EXPIRE_MINUTES must be a number"
         ) from None
 
-    _cached_config = BlobConfig(
-        url=values["BLOB_STORAGE_URL"].rstrip("/"),
-        account_name=values["BLOB_ACCOUNT_NAME"],
-        account_key=values["BLOB_ACCOUNT_KEY"],
-        container=values["BLOB_CONTAINER"],
-        sas_expire_minutes=expire,
+    endpoint = get("S3_ENDPOINT_URL")
+    access_key = get("S3_ACCESS_KEY_ID")
+    secret_key = get("S3_SECRET_ACCESS_KEY")
+    both_keys = bool(access_key and secret_key)
+    client = boto3.client(
+        "s3",
+        region_name=region,
+        endpoint_url=endpoint or None,
+        aws_access_key_id=access_key if both_keys else None,
+        aws_secret_access_key=secret_key if both_keys else None,
+        config=Config(
+            signature_version="s3v4",
+            s3={"addressing_style": "path" if endpoint else "virtual"},
+        ),
     )
+    url_prefix = (
+        f"{endpoint.rstrip('/')}/{bucket}/"
+        if endpoint
+        else f"https://{bucket}.s3.{region}.amazonaws.com/"
+    )
+    _cached_config = S3Config(bucket, url_prefix, expire, client)
     return _cached_config
 
 
-def _service(cfg: BlobConfig) -> BlobServiceClient:
-    return BlobServiceClient(
-        account_url=cfg.url,
-        credential={
-            "account_name": cfg.account_name,
-            "account_key": cfg.account_key,
-        },
-    )
-
-
-def upload_blob(blob_name: str, data: BinaryIO, content_type: str) -> str:
-    """Upload and return the blob URL (without a SAS token)."""
+def upload_file(key: str, data: BinaryIO, content_type: str) -> str:
+    """Upload and return the object URL (not readable without a presign)."""
     cfg = _config()
-    container = _service(cfg).get_container_client(cfg.container)
-    with contextlib.suppress(ResourceExistsError):
-        container.create_container()
-    blob = container.get_blob_client(blob_name)
-    blob.upload_blob(
-        data,
-        overwrite=False,
-        content_settings=ContentSettings(content_type=content_type),
+    cfg.client.upload_fileobj(
+        data, cfg.bucket, key, ExtraArgs={"ContentType": content_type}
     )
-    return str(blob.url)
+    return cfg.url_prefix + key
 
 
-def blob_name_from_url(url: str) -> str | None:
-    """Return the blob name if the URL points into our container."""
-    cfg = _config()
-    prefix = f"{cfg.url}/{cfg.container}/"
+def key_from_url(url: str) -> str | None:
+    """Return the object key if the URL points into our bucket."""
+    prefix = _config().url_prefix
     if not url.startswith(prefix):
         return None
-    name = unquote(url[len(prefix) :].split("?", 1)[0])
-    if not name or ".." in name.split("/"):
+    key = unquote(url[len(prefix) :].split("?", 1)[0])
+    if not key or ".." in key.split("/"):
         return None
-    return name
+    return key
 
 
-def create_read_sas(blob_name: str) -> tuple[str, datetime]:
-    """Return a read-only SAS token and its expiry for one blob."""
+def create_presigned_url(key: str) -> tuple[str, datetime]:
+    """Return a short-lived read-only URL for one object and its expiry."""
     cfg = _config()
-    expires_at = datetime.now(UTC) + timedelta(minutes=cfg.sas_expire_minutes)
-    token = generate_blob_sas(
-        account_name=cfg.account_name,
-        container_name=cfg.container,
-        blob_name=blob_name,
-        account_key=cfg.account_key,
-        permission=BlobSasPermissions(read=True),
-        expiry=expires_at,
+    expires_at = datetime.now(UTC) + timedelta(
+        minutes=cfg.presign_expire_minutes
     )
-    return token, expires_at
+    url = cfg.client.generate_presigned_url(
+        "get_object",
+        Params={"Bucket": cfg.bucket, "Key": key},
+        ExpiresIn=cfg.presign_expire_minutes * 60,
+    )
+    return str(url), expires_at
