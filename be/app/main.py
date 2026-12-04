@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app import models  # noqa: F401  (registers tables with Base)
-from app.api import auth, health
+from app.api import auth, files, health
 from app.api.errors import register_exception_handlers
 from app.database import Base, check_connection, engine
 from app.logging_config import setup_logging
@@ -32,3 +32,4 @@ app = FastAPI(title="Ticketing System", lifespan=lifespan, docs_url="/")
 register_exception_handlers(app)
 app.include_router(health.router, prefix="/api")
 app.include_router(auth.router, prefix="/api")
+app.include_router(files.router, prefix="/api")

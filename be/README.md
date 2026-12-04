@@ -28,6 +28,9 @@ Settings are read from `.env` (loaded with `python-dotenv`) via `os.getenv`.
 | `DATABASE_URL` | `sqlite:///./ticketing.db`   | SQLAlchemy database URL (required) |
 | `JWT_SECRET`   | none (required)              | Secret used to sign tokens  |
 | `JWT_EXPIRE_MINUTES` | `60`                  | Token lifetime              |
+| `AZURE_KEY_VAULT_NAME` | none | Key Vault holding the blob settings |
+| `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` | none | Service principal used to read the vault |
+| `MAX_UPLOAD_MB` | `100` | Max upload size |
 | `LOG_LEVEL`    | `INFO`                       | Logging level               |
 
 To use PostgreSQL instead, set:
@@ -67,6 +70,37 @@ Send the `idToken` in a request header named `skey` (no `Bearer` prefix).
 
 Generate a `JWT_SECRET` with
 `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+
+## Files (Azure Blob Storage)
+
+Both endpoints need the `skey` header.
+
+Each blob setting is looked up in this order: Azure Key Vault
+(`read_keyVault`), then the same name in `.env`, then the default. Values are
+cached in memory once all of them load.
+
+| Vault secret / `.env` name | Default |
+| -------------------------- | ------- |
+| `BLOB-STORAGE-URL` / `BLOB_STORAGE_URL` | required, e.g. `https://<account>.blob.core.windows.net` |
+| `BLOB-ACCOUNT-NAME` / `BLOB_ACCOUNT_NAME` | required |
+| `BLOB-ACCOUNT-KEY` / `BLOB_ACCOUNT_KEY` | required, signs SAS keys |
+| `BLOB-CONTAINER` / `BLOB_CONTAINER` | `attachments` (created on first upload) |
+| `BLOB-SAS-EXPIRE-MINUTES` / `BLOB_SAS_EXPIRE_MINUTES` | `15` |
+
+The vault is only queried when `AZURE_KEY_VAULT_NAME` is set; the service
+principal (`AZURE_*`) needs `get` permission on secrets. If a required value
+is missing everywhere, or the vault is unreachable and `.env` has no value,
+the file endpoints return 503 naming the missing settings. The server keeps
+running.
+
+| Endpoint | Description |
+| -------- | ----------- |
+| `POST /api/files` | Multipart field `file`. Allowed: jpg, png, gif, webp, pdf, mp4, webm, mov. Returns `data.url` (blob URL, not directly readable). |
+| `GET /api/files/sas?url=<blob url>` | Returns `data.sasKey`, `data.sasUrl` (open this) and `data.expiresAt`. Read-only, short-lived. |
+
+Blobs are stored as `<container>/<userId>/<uuid>.<ext>`. Customers can only
+get a SAS key for their own uploads; support and admin users can get one for
+any file.
 
 ## Database schema
 
