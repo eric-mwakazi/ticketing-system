@@ -213,6 +213,102 @@ some admin exists).
   an `UPDATE users SET role = 'admin' WHERE email = '...'` in your database.
   Roles are stored as their lowercase names: `customer`, `support`, `admin`.
 
+## Tickets and comments
+
+Every endpoint needs the `skey` header and sends data as a **JSON body**.
+
+| Endpoint | Who | Description |
+| -------- | --- | ----------- |
+| `POST /api/tickets` | any user | File a ticket. Body `{"title": "...", "description": "...", "attachments": ["<url>"]}`. Starts as `pending`. |
+| `GET /api/tickets?status=&team_id=&assigned_to_id=&limit=&offset=` | any user | Your tickets, newest first (admins see all). All filters are optional. |
+| `GET /api/tickets/{id}` | creator, assignee, admin | One ticket, with its attachments and status history. |
+| `PATCH /api/tickets/{id}` | creator or admin (assignment: admin only) | Edit `title`, `description`, `attachments` and/or the assignment (`team_id` + `assigned_to_id`). Only the fields sent change. See [Editing a ticket](#editing-a-ticket). |
+| `PATCH /api/tickets/{id}/assignment` | admin | Body `{"team_id": 1, "assigned_to_id": 5}`. Moves a `pending` ticket to `todo`. Same as sending those two fields to the edit endpoint. |
+| `PATCH /api/tickets/{id}/status` | see rules | Body `{"status": "in_progress"}`. |
+| `POST /api/tickets/{id}/comments` | creator, assignee, admin | Add a comment. Body `{"body": "..."}`. |
+| `GET /api/tickets/{id}/comments?limit=&offset=` | creator, assignee, admin | The whole conversation, oldest first. |
+| `GET /api/tickets/{id}/comments/{comment_id}` | creator, assignee, admin | One comment. |
+| `PATCH /api/tickets/{id}/comments/{comment_id}` | author | Edit a comment. Body `{"body": "..."}`. |
+| `DELETE /api/tickets/{id}/comments/{comment_id}` | author or admin | Delete a comment. |
+
+### Statuses
+
+`pending` → `todo` → `in_progress` → `in_review` → `closed`
+
+| Move | Who can do it |
+| ---- | ------------- |
+| New ticket → `pending` | the person filing it |
+| `pending` → `todo` | an admin, by assigning a team and a user |
+| `todo` → `in_progress`, `in_progress` → `in_review` | the assignee or an admin |
+| `in_review` → `in_progress` (changes needed) | the creator, the assignee or an admin |
+| any open status → `closed` | **only the person who created the ticket** |
+
+- Not even an admin can close someone else's ticket. The creator can close at
+  any open stage, which also works as cancelling a ticket.
+- A `pending` ticket cannot move until it is assigned. Statuses cannot be
+  skipped, and nothing goes back to `pending`.
+- A `closed` ticket is final: it cannot be reassigned, changed or commented on.
+- Status names are lowercase (`in_progress`); `In Progress` is accepted too.
+- Every change is recorded in the ticket's `history`.
+
+### Editing a ticket
+
+`PATCH /api/tickets/{id}` takes any of these fields in a JSON body. Only the
+fields you send change, and none of them can be `null`.
+
+| Field | Who can change it |
+| ----- | ----------------- |
+| `title`, `description` | the creator or an admin |
+| `attachments` | the creator or an admin |
+| `team_id` **and** `assigned_to_id` (always together) | an admin only |
+
+```json
+{"title": "Printer jams on page 2", "attachments": ["<url>", "<url>"]}
+```
+
+- **All or nothing.** If any part is rejected, nothing is saved. For example, a
+  new title sent together with a team the user is not in changes neither.
+- **Attachments replace the whole list.** Send the files you want to end up
+  with; leave one out to remove it, send `[]` to remove them all. Files already
+  on the ticket stay as they are. They keep the order in which they were
+  first attached. Removing a file from a ticket does not delete it from S3.
+- **New attachments must have been uploaded by the ticket's creator**
+  (`422` otherwise), so an admin can reuse the creator's uploads but not attach
+  their own.
+- Assignment follows the same rules as below, and a `pending` ticket becomes
+  `todo` when it is assigned.
+- A non-admin who sends `team_id` gets `403` even if the other fields are fine.
+  The assignee cannot edit the ticket's content (`403`).
+- A closed ticket cannot be edited (`409`). Editing never changes the status.
+
+### Assigning
+
+Only an admin assigns. The team must be `active` and the user must be a
+member of that team (see Teams above), otherwise `409`. An admin can
+reassign an open ticket later; its status stays as it is.
+
+### Who can see a ticket
+
+Its creator, its assignee and admins. Everyone else gets `404`, the same as a
+ticket that does not exist. Support users do not see unassigned tickets.
+
+### Attachments
+
+Upload files first with `POST /api/files/postfile`, then put the returned
+`data.url` values in `attachments` (up to 10). Rules:
+
+- You can only attach files you uploaded yourself (`422` otherwise).
+- File storage must be configured when attachments are sent (`503` if not).
+  Tickets without attachments never need it.
+- The creator and the assignee can open a ticket's attachments with
+  `POST /api/files/getsaskey`, even if their role is not support or admin.
+
+### Comments
+
+- The conversation is visible to the same people who can see the ticket.
+- Only the author can edit a comment. The author or an admin can delete it.
+- Comments are read-only once the ticket is closed (`409`).
+
 ## Database schema
 
 Tables are created automatically on every start if they don't exist. If a
@@ -227,6 +323,10 @@ erDiagram
     USERS ||--o{ TICKETS : "creates (created_by_id)"
     USERS |o--o{ TICKETS : "is assigned (assigned_to_id)"
     TICKETS ||--o{ TICKET_STATUS_HISTORY : "has"
+    TICKETS ||--o{ TICKET_ATTACHMENTS : "has"
+    TICKETS ||--o{ TICKET_COMMENTS : "has"
+    USERS ||--o{ TICKET_COMMENTS : "writes (author_id)"
+    TEAMS |o--o{ TICKETS : "handles (team_id)"
     USERS ||--o{ TICKET_STATUS_HISTORY : "changed_by_id"
     USERS }o..o{ TEAMS : "teams (list of team ids, max 4)"
     USERS }o..|| ROLES : "role (by name)"
@@ -262,12 +362,27 @@ erDiagram
         int id PK
         string title
         text description
-        string status "todo | in_progress | in_review | closed"
+        string status "pending | todo | in_progress | in_review | closed"
         int created_by_id FK
         int assigned_to_id FK "nullable"
+        int team_id FK "nullable"
         datetime created_at
         datetime updated_at
         datetime closed_at "nullable"
+    }
+    TICKET_ATTACHMENTS {
+        int id PK
+        int ticket_id FK
+        string url "S3 object URL"
+        datetime created_at
+    }
+    TICKET_COMMENTS {
+        int id PK
+        int ticket_id FK
+        int author_id FK
+        text body
+        datetime created_at
+        datetime updated_at
     }
     TICKET_STATUS_HISTORY {
         int id PK
@@ -283,16 +398,15 @@ erDiagram
 
 ```mermaid
 flowchart LR
-    A([User logs in]) --> B[Files a ticket]
-    B --> C{Available<br/>support person?}
-    C -- yes --> D[Assign to support user<br/>assigned_to_id set]
-    C -- no --> E[Stays unassigned]
-    D --> F[todo]
-    E --> F
-    F --> G[in_progress]
-    G --> H[in_review]
-    H --> I[closed]
+    A([User files a ticket]) --> P[pending]
+    P -->|admin assigns team + user| T[todo]
+    T -->|assignee| G[in_progress]
+    G -->|assignee| H[in_review]
     H -. changes needed .-> G
+    P -->|creator only| X[closed]
+    T -->|creator only| X
+    G -->|creator only| X
+    H -->|creator only| X
 ```
 
 Every status change adds a row to `ticket_status_history`.

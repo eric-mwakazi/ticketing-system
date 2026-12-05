@@ -19,6 +19,7 @@ Enum definition for ticket statuses.
 
 
 class TicketStatus(enum.StrEnum):
+    PENDING = "pending"  # new: waiting for an admin to assign it
     TODO = "todo"
     IN_PROGRESS = "in_progress"
     IN_REVIEW = "in_review"
