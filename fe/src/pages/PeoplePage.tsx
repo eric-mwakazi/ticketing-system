@@ -5,14 +5,21 @@ import { AddPersonForm } from "../components/AddPersonForm";
 import { Alert } from "../components/Alert";
 import { Button } from "../components/Button";
 import { TextField } from "../components/TextField";
+import { UserRolePanel } from "../components/UserRolePanel";
 import { UserTeamsPanel } from "../components/UserTeamsPanel";
+import { useAuth } from "../auth/AuthContext";
 import { useAdminData } from "../hooks/useAdminData";
 
 /** Admin only: everyone in the system, their role and teams, and who to add. */
 export function PeoplePage() {
   const { data, reload, retry } = useAdminData();
+  const { me } = useAuth();
   const [adding, setAdding] = useState(false);
-  const [openId, setOpenId] = useState<number | null>(null);
+  // Which person's panel is open, and which panel.
+  const [open, setOpen] = useState<{
+    id: number;
+    panel: "teams" | "role";
+  } | null>(null);
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -130,7 +137,10 @@ export function PeoplePage() {
           ) : (
             <ul className="tickets tickets--single">
               {shown.map((user) => {
-                const open = openId === user.id;
+                const teamsOpen =
+                  open?.id === user.id && open.panel === "teams";
+                const roleOpen = open?.id === user.id && open.panel === "role";
+                const isMe = me?.id === user.id;
                 return (
                   <li key={user.id} className="ticket ticket--static">
                     <div className="ticket__top">
@@ -159,19 +169,52 @@ export function PeoplePage() {
                     <div className="ticket__actions">
                       <Button
                         variant="outline"
-                        aria-expanded={open}
-                        onClick={() => setOpenId(open ? null : user.id)}
+                        aria-expanded={teamsOpen}
+                        onClick={() =>
+                          setOpen(
+                            teamsOpen ? null : { id: user.id, panel: "teams" },
+                          )
+                        }
                       >
-                        {open ? "Done" : "Manage teams"}
+                        {teamsOpen ? "Done" : "Manage teams"}
                         <span className="sr-only"> for {user.name}</span>
                       </Button>
+                      {isMe ? (
+                        <span className="field__hint">
+                          You can't change your own role.
+                        </span>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          aria-expanded={roleOpen}
+                          onClick={() =>
+                            setOpen(
+                              roleOpen ? null : { id: user.id, panel: "role" },
+                            )
+                          }
+                        >
+                          {roleOpen ? "Cancel" : "Change role"}
+                          <span className="sr-only"> for {user.name}</span>
+                        </Button>
+                      )}
                     </div>
 
-                    {open && (
+                    {teamsOpen && (
                       <UserTeamsPanel
                         user={user}
                         activeTeams={activeTeams}
                         onChanged={reload}
+                      />
+                    )}
+                    {roleOpen && (
+                      <UserRolePanel
+                        user={user}
+                        roles={data.roles}
+                        onChanged={(role) => {
+                          setOpen(null);
+                          setNotice(`${user.name} is now ${role}.`);
+                          reload();
+                        }}
                       />
                     )}
                   </li>

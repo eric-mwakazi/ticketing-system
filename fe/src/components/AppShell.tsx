@@ -86,6 +86,11 @@ export function AppShell() {
                 Teams
               </NavLink>
             )}
+            {isAdmin && (
+              <NavLink to="/admin/roles" className="shell__link">
+                Roles
+              </NavLink>
+            )}
           </nav>
 
           <div className="shell__actions">

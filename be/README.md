@@ -194,6 +194,7 @@ roles, change a user's role or list users.
 | `GET /api/roles?status=active` | admin | Roles with `id`, `name`, `description`, `is_system` and `status`. Only **active** roles are listed by default; use `status=inactive` or `status=all` to see the others. Use it to fill a role picker. |
 | `POST /api/roles` | admin | Add a role. Body `{"name": "reviewer", "description": "..."}`. |
 | `PATCH /api/roles/{role_id}` | admin | Update `name`, `description` and/or `status` (`active` or `inactive`). Only the fields sent change. Use `"status": "active"` to bring a role back. |
+| `DELETE /api/roles/{role_id}` | admin | Delete a role. Built-in roles cannot be deleted (409), nor can a role someone still has (409: give them another role first, or deactivate it instead). |
 | `PATCH /api/users/{user_id}/role` | admin | Set a user's role. Body `{"role": "reviewer"}`. Only active roles can be assigned. |
 | `POST /api/users` | admin | Add a person. Body `{"name", "email", "password", "role", "team_ids"}`; `role` defaults to `customer` and `team_ids` to none. The role must be active and the teams active (at most 4). Same password rules as signup. Nothing is saved if any part is refused. Returns the user, like the list does. |
 | `POST /api/users/getuserbyemail` | admin | Find one user by email. Body `{"email": "ann@example.com"}`. Returns the same fields as the user list, or `404`. |

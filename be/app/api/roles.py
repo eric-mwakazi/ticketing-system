@@ -1,5 +1,5 @@
 """
-Role endpoints (admin only): list the roles, add a role and update one.
+Role endpoints (admin only): list, add, update and delete roles.
 
 A user's role is the role's name, stored on the user. The built-in roles
 (customer, support, admin) cannot be renamed because the code gives them
@@ -12,7 +12,7 @@ import logging
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
 import app.api.utils as utils
@@ -126,4 +126,32 @@ def update_role(
     )
     return utils.resp(
         status.HTTP_200_OK, "success", "role updated", role_out(role)
+    )
+
+
+@router.delete("/{role_id}")
+def delete_role(role_id: int, _: AdminUser, db: DbSession) -> dict[str, Any]:
+    """Delete a role nobody has. Built-in roles cannot be deleted, and a role
+    people still hold must be emptied first (or deactivated instead)."""
+    role = db.get(Role, role_id)
+    if role is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Role not found")
+    if role.is_system:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Built-in roles cannot be deleted"
+        )
+    holders = db.scalar(
+        select(func.count()).select_from(User).where(User.role == role.name)
+    )
+    if holders:
+        people = "person has" if holders == 1 else "people have"
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"{holders} {people} this role. Give them another role first.",
+        )
+    db.delete(role)
+    db.commit()
+    logger.info("Role deleted: id=%s name=%s", role_id, role.name)
+    return utils.resp(
+        status.HTTP_200_OK, "success", "role deleted", {"id": role_id}
     )

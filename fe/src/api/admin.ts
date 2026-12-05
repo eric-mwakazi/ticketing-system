@@ -117,3 +117,60 @@ export async function removeFromTeam(
   });
   clearDirectoryCache();
 }
+
+/** Give someone another (active) role. Admins cannot change their own. */
+export async function updateRole(
+  token: string,
+  userId: number,
+  role: string,
+): Promise<void> {
+  await request<unknown>(`/api/users/${userId}/role`, {
+    method: "PATCH",
+    body: { role },
+    token,
+  });
+  // The saved people list includes roles, so drop it.
+  clearDirectoryCache();
+}
+
+export interface RoleChanges {
+  name?: string;
+  description?: string | null;
+  status?: "active" | "inactive";
+}
+
+/** Every role, including inactive ones. */
+export function listAllRoles(token: string): Promise<RoleOption[]> {
+  return request<RoleOption[]>("/api/roles?status=all", { token });
+}
+
+export function createRole(
+  token: string,
+  role: { name: string; description?: string },
+): Promise<RoleOption> {
+  return request<RoleOption>("/api/roles", {
+    method: "POST",
+    body: role,
+    token,
+  });
+}
+
+export async function updateRoleDetails(
+  token: string,
+  id: number,
+  changes: RoleChanges,
+): Promise<RoleOption> {
+  const updated = await request<RoleOption>(`/api/roles/${id}`, {
+    method: "PATCH",
+    body: changes,
+    token,
+  });
+  // A rename changes the role shown for everyone who has it.
+  clearDirectoryCache();
+  return updated;
+}
+
+/** Only works for added roles that nobody has. */
+export async function deleteRole(token: string, id: number): Promise<void> {
+  await request<unknown>(`/api/roles/${id}`, { method: "DELETE", token });
+}
