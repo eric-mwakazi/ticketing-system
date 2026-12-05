@@ -195,6 +195,7 @@ roles, change a user's role or list users.
 | `POST /api/roles` | admin | Add a role. Body `{"name": "reviewer", "description": "..."}`. |
 | `PATCH /api/roles/{role_id}` | admin | Update `name`, `description` and/or `status` (`active` or `inactive`). Only the fields sent change. Use `"status": "active"` to bring a role back. |
 | `PATCH /api/users/{user_id}/role` | admin | Set a user's role. Body `{"role": "reviewer"}`. Only active roles can be assigned. |
+| `POST /api/users` | admin | Add a person. Body `{"name", "email", "password", "role", "team_ids"}`; `role` defaults to `customer` and `team_ids` to none. The role must be active and the teams active (at most 4). Same password rules as signup. Nothing is saved if any part is refused. Returns the user, like the list does. |
 | `POST /api/users/getuserbyemail` | admin | Find one user by email. Body `{"email": "ann@example.com"}`. Returns the same fields as the user list, or `404`. |
 | `GET /api/users?role=support&limit=50&offset=0` | admin | List users, oldest first, with id, name, email, role, `is_available`, teams and `created_at`. `role` is optional; `limit` is 1 to 200 (default 50). The response has `total`, `limit`, `offset` and `users`. Passwords are never returned. |
 

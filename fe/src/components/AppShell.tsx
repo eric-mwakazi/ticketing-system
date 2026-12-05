@@ -76,6 +76,16 @@ export function AppShell() {
                 )}
               </NavLink>
             )}
+            {isAdmin && (
+              <NavLink to="/admin/people" className="shell__link">
+                People
+              </NavLink>
+            )}
+            {isAdmin && (
+              <NavLink to="/admin/teams" className="shell__link">
+                Teams
+              </NavLink>
+            )}
           </nav>
 
           <div className="shell__actions">

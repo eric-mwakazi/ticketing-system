@@ -3,8 +3,10 @@ import { GuestOnly, RequireAdmin, RequireAuth } from "./auth/routes";
 import { AppShell } from "./components/AppShell";
 import { LoginPage } from "./pages/LoginPage";
 import { NewTicketPage } from "./pages/NewTicketPage";
+import { PeoplePage } from "./pages/PeoplePage";
 import { PendingPage } from "./pages/PendingPage";
 import { SignupPage } from "./pages/SignupPage";
+import { TeamsPage } from "./pages/TeamsPage";
 import { TicketPage } from "./pages/TicketPage";
 import { TicketsPage } from "./pages/TicketsPage";
 
@@ -42,6 +44,22 @@ export function App() {
           element={
             <RequireAdmin>
               <PendingPage />
+            </RequireAdmin>
+          }
+        />
+        <Route
+          path="/admin/people"
+          element={
+            <RequireAdmin>
+              <PeoplePage />
+            </RequireAdmin>
+          }
+        />
+        <Route
+          path="/admin/teams"
+          element={
+            <RequireAdmin>
+              <TeamsPage />
             </RequireAdmin>
           }
         />
