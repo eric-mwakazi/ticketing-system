@@ -119,3 +119,19 @@ export function setTicketStatus(
     token,
   });
 }
+
+/**
+ * Replace a ticket's files. Send the whole list you want to end up with:
+ * leave one out to remove it. New files must be the creator's own uploads.
+ */
+export function setTicketAttachments(
+  token: string,
+  id: number,
+  attachments: string[],
+): Promise<TicketDetail> {
+  return request<TicketDetail>(`/api/tickets/${id}`, {
+    method: "PATCH",
+    body: { attachments },
+    token,
+  });
+}

@@ -1380,3 +1380,21 @@ p.ticket__meta {
     grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
   }
 }
+
+/* ---------- Ticket files: add and remove ---------- */
+.attachment {
+  flex-wrap: wrap;
+}
+
+.attachment__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.ticket-files__add {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
