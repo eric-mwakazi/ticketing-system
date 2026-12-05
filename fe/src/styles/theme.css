@@ -1,0 +1,65 @@
+/*
+ * Theme tokens. Every colour, size and shape used by the app comes from here,
+ * so restyling the app means editing this one file.
+ *
+ * The palette follows the Hillcroft staging site: a bright teal as the main
+ * action colour, a deep indigo for text and dark areas, and a yellow accent.
+ */
+:root {
+  /* Brand */
+  --color-primary: #00bac7;
+  --color-primary-hover: #00a9b5;
+  --color-primary-foreground: #170f4f; /* dark text on teal, as on the site */
+  --color-secondary: #170f4f;
+  --color-secondary-dark: #120c3f;
+  --color-secondary-light: #21185f;
+  --color-secondary-foreground: #ffffff;
+  --color-accent: #e3d900;
+  --color-accent-hover: #d1c800;
+  --color-accent-foreground: #170f4f;
+
+  /* Text */
+  --color-foreground: #170f4f;
+  --color-muted-foreground: #5b5780;
+  --color-link: #007f8a; /* teal dark enough to read on white */
+  --color-link-hover: #00626b;
+
+  /* Surfaces and lines */
+  --color-background: #ffffff;
+  --color-surface: #ffffff;
+  --color-muted: #f4f5fa;
+  --color-border: #e4e4ea;
+  --color-input-border: #8a86a6;
+
+  /* Status */
+  --color-destructive: #d92d20;
+  --color-destructive-soft: #fef3f2;
+  --color-destructive-text: #7a271a;
+  --color-success: #067647;
+  --color-success-soft: #d1fadf;
+  --color-success-text: #054f31;
+
+  /* Type */
+  --font-sans:
+    "Roboto", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: clamp(1.5rem, 1.1rem + 1.4vw, 2rem);
+  --text-2xl: clamp(1.75rem, 1.2rem + 2vw, 2.5rem);
+
+  /* Shape and depth */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1.25rem;
+  --shadow-card:
+    0 12px 32px rgb(23 15 79 / 0.1), 0 2px 6px rgb(23 15 79 / 0.06);
+  --focus-ring: 0 0 0 3px rgb(0 186 199 / 0.35);
+  --focus-ring-error: 0 0 0 3px rgb(217 45 32 / 0.25);
+
+  /* Sizing and motion */
+  --control-height: 2.75rem; /* 44px: comfortable to tap */
+  --motion-fast: 0.2s;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
