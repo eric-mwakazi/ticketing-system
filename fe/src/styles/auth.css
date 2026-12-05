@@ -1,0 +1,284 @@
+/*
+ * Auth pages. Mobile first: a slim brand band above a full-width form.
+ * From 960px the brand panel moves to the left and grows into a split screen.
+ */
+.auth {
+  display: grid;
+  min-height: 100dvh;
+  grid-template-rows: auto 1fr;
+}
+
+/* ---------- Brand panel ---------- */
+.auth__brand {
+  position: relative;
+  overflow: hidden;
+  padding: 1.25rem 1.25rem 1.5rem;
+  padding-top: max(1.25rem, env(safe-area-inset-top));
+  color: var(--color-secondary-foreground);
+  background:
+    radial-gradient(
+      circle at 100% 0%,
+      rgb(0 186 199 / 0.38) 0,
+      transparent 55%
+    ),
+    radial-gradient(
+      circle at 0% 100%,
+      rgb(227 217 0 / 0.06) 0,
+      transparent 45%
+    ),
+    linear-gradient(
+      160deg,
+      var(--color-secondary-light) 0%,
+      var(--color-secondary) 55%,
+      var(--color-secondary-dark) 100%
+    );
+}
+
+.auth__brand-inner {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.auth__tagline {
+  max-width: 28ch;
+  color: rgb(255 255 255 / 0.85);
+  font-size: var(--text-sm);
+}
+
+/* Pitch and legal text only appear once there is room for them. */
+.auth__pitch,
+.auth__legal {
+  display: none;
+}
+
+/* Decorative shapes drawn with CSS only. */
+.auth__shape {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.auth__shape--ring {
+  top: -3.5rem;
+  right: -3.5rem;
+  width: 10rem;
+  height: 10rem;
+  border: 1.5rem solid rgb(0 186 199 / 0.28);
+}
+
+.auth__shape--dot {
+  right: 4.5rem;
+  bottom: 1rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  background: var(--color-accent);
+}
+
+/* ---------- Wordmark ---------- */
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.wordmark__mark {
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+}
+
+/* ---------- Form side ---------- */
+.auth__main {
+  display: grid;
+  align-items: start;
+  justify-items: center;
+  padding: 1.5rem 1rem 2rem;
+  padding-bottom: max(2rem, env(safe-area-inset-bottom));
+  background: var(--color-muted);
+}
+
+.auth__card {
+  display: grid;
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 27.5rem;
+  padding: 1.5rem 1.25rem;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.auth__header {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.auth__header .eyebrow {
+  color: var(--color-link);
+}
+
+.auth__title {
+  font-size: var(--text-xl);
+}
+
+.auth__lede {
+  color: var(--color-muted-foreground);
+}
+
+.auth__form {
+  display: grid;
+  gap: 1.125rem;
+}
+
+.auth__footer {
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-muted-foreground);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* ---------- Signed-in placeholder page ---------- */
+.home {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 1.5rem 1rem;
+  background: var(--color-muted);
+}
+
+.home__card {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+  max-width: 30rem;
+  padding: 2rem 1.5rem;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  text-align: center;
+  justify-items: center;
+}
+
+.home__card .wordmark {
+  color: var(--color-secondary);
+}
+
+/* ---------- Tablets and up: a little more breathing room ---------- */
+@media (min-width: 600px) {
+  .auth__brand {
+    padding: 1.75rem 2.5rem 2rem;
+  }
+
+  .auth__main {
+    padding: 2.5rem 1.5rem 3rem;
+  }
+
+  .auth__card {
+    padding: 2.25rem 2rem;
+  }
+}
+
+/* ---------- Desktop: split screen ---------- */
+@media (min-width: 960px) {
+  .auth {
+    grid-template-columns: minmax(22rem, 5fr) 7fr;
+    grid-template-rows: 1fr;
+  }
+
+  .auth__brand {
+    display: flex;
+    padding: 3rem clamp(2rem, 4vw, 4rem);
+  }
+
+  .auth__brand-inner {
+    align-content: space-between;
+    gap: 3rem;
+    width: 100%;
+  }
+
+  .auth__tagline {
+    display: none;
+  }
+
+  .auth__pitch {
+    display: grid;
+    gap: 1.25rem;
+    max-width: 30rem;
+  }
+
+  .auth__pitch .eyebrow {
+    color: var(--color-accent);
+  }
+
+  .auth__pitch-title {
+    font-size: var(--text-2xl);
+    line-height: 1.15;
+  }
+
+  .auth__points {
+    display: grid;
+    gap: 0.875rem;
+    color: rgb(255 255 255 / 0.88);
+  }
+
+  .auth__points li {
+    display: flex;
+    gap: 0.75rem;
+    align-items: baseline;
+  }
+
+  .auth__points li::before {
+    content: "";
+    flex: none;
+    width: 0.625rem;
+    height: 0.625rem;
+    margin-top: 0.4rem;
+    border-radius: 50%;
+    background: var(--color-primary);
+  }
+
+  .auth__legal {
+    display: block;
+    color: rgb(255 255 255 / 0.6);
+    font-size: var(--text-xs);
+  }
+
+  .auth__shape--ring {
+    top: auto;
+    right: -6rem;
+    bottom: 12%;
+    width: 16rem;
+    height: 16rem;
+    border-width: 2.5rem;
+  }
+
+  .auth__shape--dot {
+    top: 18%;
+    right: 3rem;
+    bottom: auto;
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .auth__main {
+    align-items: center;
+    padding: 3rem 2rem;
+  }
+
+  .auth__card {
+    padding: 2.5rem;
+  }
+}
+
+/* Short landscape phones: keep the form reachable without a tall brand band. */
+@media (max-height: 480px) and (max-width: 959px) {
+  .auth__tagline {
+    display: none;
+  }
+}
