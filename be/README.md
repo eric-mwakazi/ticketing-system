@@ -196,6 +196,8 @@ roles, change a user's role or list users.
 | `PATCH /api/roles/{role_id}` | admin | Update `name`, `description` and/or `status` (`active` or `inactive`). Only the fields sent change. Use `"status": "active"` to bring a role back. |
 | `DELETE /api/roles/{role_id}` | admin | Delete a role. Built-in roles cannot be deleted (409), nor can a role someone still has (409: give them another role first, or deactivate it instead). |
 | `PATCH /api/users/{user_id}/role` | admin | Set a user's role. Body `{"role": "reviewer"}`. Only active roles can be assigned. |
+| `PATCH /api/users/{user_id}/password` | admin | Set a new password. Body `{"password": "..."}`, same rules as signup. The person's current sessions end; they log in with the new password. |
+| `PATCH /api/users/{user_id}/status` | admin | Body `{"status": "disabled"}` or `{"status": "active"}`. A disabled account cannot log in (`403`), its sessions end, and it cannot be assigned tickets. You cannot disable yourself (`409`). The user list shows `status`. |
 | `POST /api/users` | admin | Add a person. Body `{"name", "email", "password", "role", "team_ids"}`; `role` defaults to `customer` and `team_ids` to none. The role must be active and the teams active (at most 4). Same password rules as signup. Nothing is saved if any part is refused. Returns the user, like the list does. |
 | `POST /api/users/getuserbyemail` | admin | Find one user by email. Body `{"email": "ann@example.com"}`. Returns the same fields as the user list, or `404`. |
 | `GET /api/users?role=support&limit=50&offset=0` | admin | List users, oldest first, with id, name, email, role, `is_available`, teams and `created_at`. `role` is optional; `limit` is 1 to 200 (default 50). The response has `total`, `limit`, `offset` and `users`. Passwords are never returned. |
@@ -263,7 +265,7 @@ Every endpoint needs the `skey` header and sends data as a **JSON body**.
 | Endpoint | Who | Description |
 | -------- | --- | ----------- |
 | `POST /api/tickets` | any user | File a ticket. Body `{"title": "...", "description": "...", "attachments": ["<url>"]}`. Starts as `pending`. |
-| `GET /api/tickets?status=&team_id=&assigned_to_id=&limit=&offset=` | any user | Your tickets, newest first (admins see all). All filters are optional. |
+| `GET /api/tickets?status=&team_id=&assigned_to_id=&created_by_id=&limit=&offset=` | any user | Your tickets, newest first (admins see all). All filters are optional and only narrow the list. |
 | `GET /api/tickets/{id}` | creator, assignee, admin | One ticket, with its attachments and status history. |
 | `PATCH /api/tickets/{id}` | creator or admin (assignment: admin only) | Edit `title`, `description`, `attachments` and/or the assignment (`team_id` + `assigned_to_id`). Only the fields sent change. See [Editing a ticket](#editing-a-ticket). |
 | `PATCH /api/tickets/{id}/assignment` | admin | Body `{"team_id": 1, "assigned_to_id": 5}`. Moves a `pending` ticket to `todo`. Same as sending those two fields to the edit endpoint. |

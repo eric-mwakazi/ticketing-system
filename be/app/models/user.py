@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import JSON, Boolean, DateTime, String, func, text
+from sqlalchemy import JSON, Boolean, DateTime, Integer, String, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -28,6 +28,15 @@ class User(Base):
     )
     # Only meaningful for support users; used when picking an assignee.
     is_available: Mapped[bool] = mapped_column(Boolean, default=True)
+    # False when an admin has disabled the account: no login, no requests.
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=text("true")
+    )
+    # Part of every token. Bumped to end all sessions at once (password
+    # reset by an admin, account disabled).
+    token_version: Mapped[int] = mapped_column(
+        Integer, default=0, server_default=text("0")
+    )
     # Ids of the teams this user belongs to (at most 4). Kept as a JSON list;
     # team ids are never reused because teams are deactivated, not deleted.
     teams: Mapped[list[int]] = mapped_column(

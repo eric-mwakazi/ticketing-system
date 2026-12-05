@@ -1,4 +1,5 @@
 import re
+from typing import Literal
 
 from pydantic import (
     BaseModel,
@@ -26,6 +27,16 @@ class SignupRequest(BaseModel):
     password: str = Field(min_length=8, max_length=72)
 
     _pw = field_validator("password")(_check_bcrypt_limit)
+
+
+class AdminResetPasswordRequest(BaseModel):
+    password: str = Field(min_length=8, max_length=72)
+
+    _pw = field_validator("password")(_check_bcrypt_limit)
+
+
+class UserStatusRequest(BaseModel):
+    status: Literal["active", "disabled"]
 
 
 class AdminCreateUserRequest(SignupRequest):

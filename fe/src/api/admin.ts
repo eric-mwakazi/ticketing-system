@@ -174,3 +174,31 @@ export async function updateRoleDetails(
 export async function deleteRole(token: string, id: number): Promise<void> {
   await request<unknown>(`/api/roles/${id}`, { method: "DELETE", token });
 }
+
+/** Set a new password for someone. Their current sessions end. */
+export async function resetPassword(
+  token: string,
+  userId: number,
+  password: string,
+): Promise<void> {
+  await request<unknown>(`/api/users/${userId}/password`, {
+    method: "PATCH",
+    body: { password },
+    token,
+  });
+}
+
+/** Disable an account (no login, sessions end) or enable it again. */
+export async function setUserStatus(
+  token: string,
+  userId: number,
+  status: "active" | "disabled",
+): Promise<void> {
+  await request<unknown>(`/api/users/${userId}/status`, {
+    method: "PATCH",
+    body: { status },
+    token,
+  });
+  // Disabled people drop out of the assign form's list.
+  clearDirectoryCache();
+}

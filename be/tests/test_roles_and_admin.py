@@ -331,6 +331,7 @@ def test_admin_can_list_users_with_ids_roles_and_teams(
         "email",
         "role",
         "is_available",
+        "status",
         "teams",
         "created_at",
     }
@@ -942,6 +943,7 @@ def test_admin_can_get_a_user_by_email(
         "email",
         "role",
         "is_available",
+        "status",
         "teams",
         "created_at",
     }

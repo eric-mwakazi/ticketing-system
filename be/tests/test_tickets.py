@@ -191,6 +191,26 @@ def test_list_filters_and_paging(desk: Desk) -> None:
     assert page.json()["data"]["total"] == 3
 
 
+def test_admin_can_filter_by_who_raised_the_ticket(desk: Desk) -> None:
+    mine = desk.ticket()
+    res = create_ticket(desk.client, desk.other)
+    theirs = int(res.json()["data"]["id"])
+
+    def ids(query: str) -> list[int]:
+        res = desk.client.get(f"{TICKETS}?{query}", headers=desk.admin)
+        assert res.status_code == 200, query
+        return [t["id"] for t in res.json()["data"]["tickets"]]
+
+    assert ids(f"created_by_id={desk.creator_id}") == [mine]
+    assert ids(f"created_by_id={desk.other_id}") == [theirs]
+    assert ids(f"created_by_id={desk.admin_id}") == []
+    # Filters narrow what you may see; they never widen it.
+    res = desk.client.get(
+        f"{TICKETS}?created_by_id={desk.other_id}", headers=desk.creator
+    )
+    assert res.json()["data"]["tickets"] == []
+
+
 def test_list_rejects_bad_filters(desk: Desk) -> None:
     for query in ("status=gone", "limit=0", "limit=201", "offset=-1"):
         res = desk.client.get(f"{TICKETS}?{query}", headers=desk.admin)

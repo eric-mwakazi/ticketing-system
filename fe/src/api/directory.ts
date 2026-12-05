@@ -14,6 +14,8 @@ export interface DirectoryUser {
   name: string;
   email: string;
   role: string;
+  /** "disabled" accounts cannot log in or be assigned tickets. */
+  status?: "active" | "disabled";
   teams: DirectoryTeam[];
 }
 

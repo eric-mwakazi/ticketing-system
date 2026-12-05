@@ -5,8 +5,11 @@ import { StatusBadge } from "./StatusBadge";
 
 interface TicketCardProps {
   ticket: Ticket;
-  /** "created": show who it is assigned to. "assigned": show who raised it. */
-  view: "created" | "assigned";
+  /**
+   * "created": show who it is assigned to. "assigned": show who raised it.
+   * "all": show both.
+   */
+  view: "created" | "assigned" | "all";
 }
 
 function excerpt(text: string, max = 140): string {
@@ -15,14 +18,18 @@ function excerpt(text: string, max = 140): string {
 }
 
 export function TicketCard({ ticket, view }: TicketCardProps) {
+  const assignment = ticket.assigned_to
+    ? `Assigned to ${ticket.assigned_to.name}`
+    : ticket.status === "closed"
+      ? "Closed before it was assigned"
+      : "Waiting to be assigned";
+  const raisedBy = `Raised by ${ticket.created_by?.name ?? "someone"}`;
   const people =
     view === "created"
-      ? ticket.assigned_to
-        ? `Assigned to ${ticket.assigned_to.name}`
-        : ticket.status === "closed"
-          ? "Closed before it was assigned"
-          : "Waiting to be assigned"
-      : `Raised by ${ticket.created_by?.name ?? "someone"}`;
+      ? assignment
+      : view === "assigned"
+        ? raisedBy
+        : `${raisedBy} · ${assignment}`;
   const files = ticket.attachments.length;
 
   return (

@@ -42,6 +42,12 @@ def get_current_user(claims: Claims, db: DbSession) -> User:
     user = db.get(User, int(claims["sub"]))
     if user is None:
         raise _unauthorized()
+    if not user.is_active:
+        raise _unauthorized("This account is disabled")
+    # Tokens from before an admin reset the password (or disabled the
+    # account) carry an older version and stop working.
+    if claims.get("ver", 0) != user.token_version:
+        raise _unauthorized("Your session has ended. Please log in again")
     return user
 
 
