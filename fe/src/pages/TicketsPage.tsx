@@ -4,22 +4,28 @@ import { listTickets, type Ticket } from "../api/tickets";
 import { ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { userIdFromToken } from "../auth/jwt";
+import { AllTicketsPanel } from "../components/AllTicketsPanel";
 import { Alert } from "../components/Alert";
 import { Button } from "../components/Button";
 import { TicketCard } from "../components/TicketCard";
 
-type View = "created" | "assigned";
+type View = "created" | "assigned" | "all";
+type MyView = Exclude<View, "all">;
 type Load =
   | { state: "loading" }
   | { state: "error"; message: string }
   | { state: "ready"; tickets: Ticket[]; total: number };
 
-const VIEWS: { id: View; label: string }[] = [
+const MY_VIEWS: { id: View; label: string }[] = [
   { id: "created", label: "Created by me" },
   { id: "assigned", label: "Assigned to me" },
 ];
+const ADMIN_VIEWS: { id: View; label: string }[] = [
+  { id: "all", label: "All tickets" },
+  ...MY_VIEWS,
+];
 
-const EMPTY_TEXT: Record<View, { title: string; body: string }> = {
+const EMPTY_TEXT: Record<MyView, { title: string; body: string }> = {
   created: {
     title: "You haven't created any tickets yet",
     body: "Something not working? Raise a ticket and the team will pick it up.",
@@ -31,12 +37,20 @@ const EMPTY_TEXT: Record<View, { title: string; body: string }> = {
 };
 
 export function TicketsPage() {
-  const { token } = useAuth();
+  const { token, isAdmin } = useAuth();
   const myId = userIdFromToken(token);
   const notice = (useLocation().state as { notice?: string } | null)?.notice;
   const tabsId = useId();
 
-  const [view, setView] = useState<View>("created");
+  // Admins start on every ticket; everyone else on their own.
+  const [chosen, setView] = useState<View | null>(null);
+  const VIEWS = isAdmin ? ADMIN_VIEWS : MY_VIEWS;
+  const view: View =
+    chosen && VIEWS.some((v) => v.id === chosen)
+      ? chosen
+      : isAdmin
+        ? "all"
+        : "created";
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -75,7 +89,7 @@ export function TicketsPage() {
     return {
       created: tickets.filter((t) => t.created_by?.id === myId),
       assigned: tickets.filter((t) => t.assigned_to?.id === myId),
-    } satisfies Record<View, Ticket[]>;
+    } satisfies Record<MyView, Ticket[]>;
   }, [load, myId]);
 
   function retry() {
@@ -99,15 +113,17 @@ export function TicketsPage() {
     }
   }
 
-  const visible = groups[view];
+  const visible = view === "all" ? [] : groups[view];
 
   return (
     <div className="page">
       <div className="page__header">
         <div>
-          <h1 className="page__title">My tickets</h1>
+          <h1 className="page__title">{isAdmin ? "Tickets" : "My tickets"}</h1>
           <p className="page__lede">
-            Everything you've raised, and everything waiting on you.
+            {isAdmin
+              ? "Every ticket in the system. Filter by who it's assigned to, who raised it, team or status."
+              : "Everything you've raised, and everything waiting on you."}
           </p>
         </div>
         <Link to="/tickets/new" className="btn btn--primary">
@@ -135,7 +151,9 @@ export function TicketsPage() {
             >
               {label}
               {load.state === "ready" && (
-                <span className="tabs__count">{groups[id].length}</span>
+                <span className="tabs__count">
+                  {id === "all" ? load.total : groups[id].length}
+                </span>
               )}
             </button>
           );
@@ -148,14 +166,16 @@ export function TicketsPage() {
         aria-labelledby={`${tabsId}-tab-${view}`}
         className="page__panel"
       >
-        {load.state === "loading" && (
+        {view === "all" && <AllTicketsPanel myId={myId} />}
+
+        {view !== "all" && load.state === "loading" && (
           <p className="state" role="status">
             <span className="spinner spinner--dark" aria-hidden="true" />
             Loading your tickets…
           </p>
         )}
 
-        {load.state === "error" && (
+        {view !== "all" && load.state === "error" && (
           <div className="state state--box">
             <Alert kind="error">{load.message}</Alert>
             <Button variant="outline" onClick={retry}>
@@ -164,7 +184,7 @@ export function TicketsPage() {
           </div>
         )}
 
-        {load.state === "ready" && visible.length === 0 && (
+        {view !== "all" && load.state === "ready" && visible.length === 0 && (
           <div className="state state--box">
             <h2 className="state__title">{EMPTY_TEXT[view].title}</h2>
             <p>{EMPTY_TEXT[view].body}</p>
@@ -176,7 +196,7 @@ export function TicketsPage() {
           </div>
         )}
 
-        {load.state === "ready" && visible.length > 0 && (
+        {view !== "all" && load.state === "ready" && visible.length > 0 && (
           <ul className="tickets">
             {visible.map((ticket) => (
               <TicketCard key={ticket.id} ticket={ticket} view={view} />
@@ -184,11 +204,13 @@ export function TicketsPage() {
           </ul>
         )}
 
-        {load.state === "ready" && load.total > load.tickets.length && (
-          <p className="field__hint page__note">
-            Showing the newest {load.tickets.length} of {load.total} tickets.
-          </p>
-        )}
+        {view !== "all" &&
+          load.state === "ready" &&
+          load.total > load.tickets.length && (
+            <p className="field__hint page__note">
+              Showing the newest {load.tickets.length} of {load.total} tickets.
+            </p>
+          )}
       </div>
     </div>
   );

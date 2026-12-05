@@ -19,9 +19,11 @@ from app.models import Role, RoleStatus, Team, TeamStatus, User, UserRole
 from app.schemas import (
     MAX_TEAMS_PER_USER,
     AdminCreateUserRequest,
+    AdminResetPasswordRequest,
     AssignTeamsRequest,
     EmailLookupRequest,
     UpdateRoleRequest,
+    UserStatusRequest,
 )
 from app.security import hash_password
 
@@ -68,6 +70,7 @@ def _user_out(user: User, teams: dict[int, Team]) -> dict[str, Any]:
         "email": user.email,
         "role": user.role,
         "is_available": user.is_available,
+        "status": "active" if user.is_active else "disabled",
         "teams": [team_out(teams[i]) for i in user.teams if i in teams],
         "created_at": (
             user.created_at.isoformat() if user.created_at else None
@@ -216,6 +219,51 @@ def update_role(
             "email": user.email,
             "role": user.role,
         },
+    )
+
+
+@router.patch("/{user_id}/password")
+def reset_password(
+    user_id: int,
+    body: AdminResetPasswordRequest,
+    admin: AdminUser,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Set a new password for someone. Their current sessions end."""
+    user = _get_user(db, user_id)
+    user.password_hash = hash_password(body.password)
+    user.token_version += 1
+    db.commit()
+    logger.info("Password reset: user=%s by=%s", user.id, admin.id)
+    return utils.resp(
+        status.HTTP_200_OK, "success", "password reset", {"id": user.id}
+    )
+
+
+@router.patch("/{user_id}/status")
+def set_user_status(
+    user_id: int, body: UserStatusRequest, admin: AdminUser, db: DbSession
+) -> dict[str, Any]:
+    """Disable an account (no login, sessions end) or enable it again."""
+    if admin.id == user_id:
+        # Same reason as for roles: another admin has to do it.
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "You cannot disable your own account"
+        )
+    user = _get_user(db, user_id)
+    active = body.status == "active"
+    if user.is_active and not active:
+        user.token_version += 1
+    user.is_active = active
+    db.commit()
+    logger.info(
+        "User status: user=%s status=%s by=%s", user.id, body.status, admin.id
+    )
+    return utils.resp(
+        status.HTTP_200_OK,
+        "success",
+        "user enabled" if active else "user disabled",
+        {"id": user.id, "status": body.status},
     )
 
 

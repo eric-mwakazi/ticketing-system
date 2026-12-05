@@ -37,7 +37,9 @@ def _local_file_url(use_aws: bool) -> str:
     http://localhost:8000/files/<filepath>, or just the base
     http://localhost:8000/files/. The backend serves /files/, so the path
     part has to be exactly that; the host part is free."""
-    template = os.getenv("AWS_LOCAL_S3", "").strip() or "/files/<filepath>"
+    # Quotes pasted into a hosting dashboard are not part of the URL.
+    raw = os.getenv("AWS_LOCAL_S3", "").strip().strip("\"'").strip()
+    template = raw or "/files/<filepath>"
     if use_aws:
         return template  # not used, so not checked
     placeholder = "<filepath>"
@@ -52,7 +54,7 @@ def _local_file_url(use_aws: bool) -> str:
     if urlparse(template.replace(placeholder, "x")).path != "/files/x":
         raise RuntimeError(
             "AWS_LOCAL_S3 must serve files from /files/, for example "
-            "http://localhost:8000/files/"
+            f"https://your-host/files/ (got {raw!r})"
         )
     return template
 

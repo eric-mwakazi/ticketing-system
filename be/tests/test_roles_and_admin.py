@@ -331,6 +331,7 @@ def test_admin_can_list_users_with_ids_roles_and_teams(
         "email",
         "role",
         "is_available",
+        "status",
         "teams",
         "created_at",
     }
@@ -516,6 +517,67 @@ def test_renaming_a_role_moves_its_users_to_the_new_name(
     found = client.get(f"{USERS}?role=trainee", headers=admin_headers)
     assert _emails(found) == ["user@example.com"]
     assert _set_role(client, admin_headers, uid, "intern").status_code == 422
+
+
+def test_admin_can_delete_an_unused_role(
+    client: Client, admin_headers: Headers
+) -> None:
+    role_id = _add_role(client, admin_headers, "intern").json()["data"]["id"]
+
+    res = client.delete(f"{ROLES}/{role_id}", headers=admin_headers)
+
+    assert res.status_code == 200
+    assert res.json()["data"] == {"id": role_id}
+    names = _role_names(client, admin_headers, "?status=all")
+    assert "intern" not in names
+    # The name is free again.
+    assert _add_role(client, admin_headers, "intern").status_code == 201
+
+
+def test_built_in_roles_cannot_be_deleted(
+    client: Client, admin_headers: Headers
+) -> None:
+    support = _role_id(client, admin_headers, "support")
+
+    res = client.delete(f"{ROLES}/{support}", headers=admin_headers)
+
+    assert res.status_code == 409
+    assert res.json()["message"] == "Built-in roles cannot be deleted"
+
+
+def test_a_role_people_have_cannot_be_deleted(
+    client: Client, user_headers: Headers, admin_headers: Headers
+) -> None:
+    uid = user_id_of("user@example.com")
+    role_id = _add_role(client, admin_headers, "intern").json()["data"]["id"]
+    _set_role(client, admin_headers, uid, "intern")
+
+    res = client.delete(f"{ROLES}/{role_id}", headers=admin_headers)
+
+    assert res.status_code == 409
+    assert "1 person has this role" in res.json()["message"]
+    assert _role_in_db("user@example.com") == "intern"
+
+    _set_role(client, admin_headers, uid, "customer")
+    again = client.delete(f"{ROLES}/{role_id}", headers=admin_headers)
+    assert again.status_code == 200
+
+
+def test_delete_unknown_role_returns_404(
+    client: Client, admin_headers: Headers
+) -> None:
+    res = client.delete(f"{ROLES}/99999", headers=admin_headers)
+    assert res.status_code == 404
+
+
+def test_only_admin_can_delete_roles(
+    client: Client, support_headers: Headers, admin_headers: Headers
+) -> None:
+    role_id = _add_role(client, admin_headers, "intern").json()["data"]["id"]
+
+    assert client.delete(f"{ROLES}/{role_id}").status_code == 401
+    res = client.delete(f"{ROLES}/{role_id}", headers=support_headers)
+    assert res.status_code == 403
 
 
 def test_rename_to_a_name_in_use_is_rejected(
@@ -881,6 +943,7 @@ def test_admin_can_get_a_user_by_email(
         "email",
         "role",
         "is_available",
+        "status",
         "teams",
         "created_at",
     }

@@ -58,12 +58,18 @@ def login(body: LoginRequest, db: DbSession) -> dict[str, Any]:
             status.HTTP_401_UNAUTHORIZED, "Invalid email or password"
         )
     assert user is not None  # noqa: S101  (verify_password is False if None)
+    if not user.is_active:
+        # Only said after the right password, so it reveals nothing new.
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "This account is disabled. Contact an admin.",
+        )
     logger.info("User logged in: id=%s", user.id)
     return utils.resp(
         status.HTTP_200_OK,
         "success",
         "login successful",
-        {"idToken": create_token(user.id)},
+        {"idToken": create_token(user.id, user.token_version)},
     )
 
 

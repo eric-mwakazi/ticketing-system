@@ -1,20 +1,33 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { setUserStatus } from "../api/admin";
+import { ApiError } from "../api/client";
 import type { DirectoryUser } from "../api/directory";
+import { useAuth } from "../auth/AuthContext";
 import { AddPersonForm } from "../components/AddPersonForm";
 import { Alert } from "../components/Alert";
 import { Button } from "../components/Button";
+import { ResetPasswordPanel } from "../components/ResetPasswordPanel";
 import { TextField } from "../components/TextField";
+import { UserRolePanel } from "../components/UserRolePanel";
 import { UserTeamsPanel } from "../components/UserTeamsPanel";
 import { useAdminData } from "../hooks/useAdminData";
+
+type PanelKind = "teams" | "role" | "password" | "disable";
 
 /** Admin only: everyone in the system, their role and teams, and who to add. */
 export function PeoplePage() {
   const { data, reload, retry } = useAdminData();
+  const { me, token } = useAuth();
   const [adding, setAdding] = useState(false);
-  const [openId, setOpenId] = useState<number | null>(null);
+  // Which person's panel is open, and which panel.
+  const [open, setOpen] = useState<{ id: number; panel: PanelKind } | null>(
+    null,
+  );
+  const [busyId, setBusyId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const users = useMemo(
     () => (data.state === "ready" ? data.users : []),
@@ -37,12 +50,46 @@ export function PeoplePage() {
     );
   }, [users, search]);
 
+  function toggle(id: number, panel: PanelKind) {
+    setError(null);
+    setOpen((current) =>
+      current?.id === id && current.panel === panel ? null : { id, panel },
+    );
+  }
+
   function created(person: DirectoryUser) {
     setAdding(false);
     setNotice(
       `${person.name} was added. They can log in now with ${person.email} and the password you set.`,
     );
     reload();
+  }
+
+  async function changeStatus(
+    user: DirectoryUser,
+    status: "active" | "disabled",
+  ) {
+    if (!token) return;
+    setError(null);
+    setBusyId(user.id);
+    try {
+      await setUserStatus(token, user.id, status);
+      setNotice(
+        status === "disabled"
+          ? `${user.name} was disabled and logged out. They can't log in until you enable them.`
+          : `${user.name} was enabled and can log in again.`,
+      );
+      setOpen(null);
+      reload();
+    } catch (e) {
+      setError(
+        e instanceof ApiError
+          ? e.message
+          : "Something went wrong. Please try again.",
+      );
+    } finally {
+      setBusyId(null);
+    }
   }
 
   return (
@@ -68,6 +115,7 @@ export function PeoplePage() {
       </div>
 
       {notice && <Alert kind="success">{notice}</Alert>}
+      {error && <Alert kind="error">{error}</Alert>}
 
       {data.state === "loading" && (
         <p className="state" role="status">
@@ -130,7 +178,10 @@ export function PeoplePage() {
           ) : (
             <ul className="tickets tickets--single">
               {shown.map((user) => {
-                const open = openId === user.id;
+                const panel = open?.id === user.id ? open.panel : null;
+                const isMe = me?.id === user.id;
+                const disabled = user.status === "disabled";
+                const busy = busyId === user.id;
                 return (
                   <li key={user.id} className="ticket ticket--static">
                     <div className="ticket__top">
@@ -138,7 +189,14 @@ export function PeoplePage() {
                         <h2 className="ticket__title">{user.name}</h2>
                         <p className="ticket__excerpt">{user.email}</p>
                       </div>
-                      <span className="badge badge--role">{user.role}</span>
+                      <span className="chips">
+                        {disabled && (
+                          <span className="badge badge--inactive">
+                            Disabled
+                          </span>
+                        )}
+                        <span className="badge badge--role">{user.role}</span>
+                      </span>
                     </div>
 
                     <p className="chips">
@@ -159,20 +217,112 @@ export function PeoplePage() {
                     <div className="ticket__actions">
                       <Button
                         variant="outline"
-                        aria-expanded={open}
-                        onClick={() => setOpenId(open ? null : user.id)}
+                        aria-expanded={panel === "teams"}
+                        onClick={() => toggle(user.id, "teams")}
                       >
-                        {open ? "Done" : "Manage teams"}
+                        {panel === "teams" ? "Done" : "Manage teams"}
                         <span className="sr-only"> for {user.name}</span>
                       </Button>
+                      {isMe ? (
+                        <span className="field__hint">
+                          This is you: another admin has to change your role,
+                          password or access.
+                        </span>
+                      ) : (
+                        <>
+                          <Button
+                            variant="outline"
+                            aria-expanded={panel === "role"}
+                            onClick={() => toggle(user.id, "role")}
+                          >
+                            {panel === "role" ? "Cancel" : "Change role"}
+                            <span className="sr-only"> for {user.name}</span>
+                          </Button>
+                          <Button
+                            variant="outline"
+                            aria-expanded={panel === "password"}
+                            onClick={() => toggle(user.id, "password")}
+                          >
+                            Reset password
+                            <span className="sr-only"> for {user.name}</span>
+                          </Button>
+                          {disabled ? (
+                            <Button
+                              variant="outline"
+                              loading={busy}
+                              loadingLabel="Enabling…"
+                              onClick={() => changeStatus(user, "active")}
+                            >
+                              Enable
+                              <span className="sr-only"> {user.name}</span>
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              aria-expanded={panel === "disable"}
+                              onClick={() => toggle(user.id, "disable")}
+                            >
+                              Disable
+                              <span className="sr-only"> {user.name}</span>
+                            </Button>
+                          )}
+                        </>
+                      )}
                     </div>
 
-                    {open && (
+                    {panel === "teams" && (
                       <UserTeamsPanel
                         user={user}
                         activeTeams={activeTeams}
                         onChanged={reload}
                       />
+                    )}
+                    {panel === "role" && (
+                      <UserRolePanel
+                        user={user}
+                        roles={data.roles}
+                        onChanged={(role) => {
+                          setOpen(null);
+                          setNotice(`${user.name} is now ${role}.`);
+                          reload();
+                        }}
+                      />
+                    )}
+                    {panel === "password" && (
+                      <ResetPasswordPanel
+                        user={user}
+                        onDone={() => setOpen(null)}
+                        onCancel={() => setOpen(null)}
+                      />
+                    )}
+                    {panel === "disable" && (
+                      <div
+                        className="confirm"
+                        role="group"
+                        aria-label="Confirm disable"
+                      >
+                        <p>
+                          Disable {user.name}? They are logged out now and can't
+                          log in or be assigned tickets until you enable them
+                          again. Their tickets and teams stay as they are.
+                        </p>
+                        <div className="actions__row">
+                          <Button
+                            onClick={() => changeStatus(user, "disabled")}
+                            loading={busy}
+                            loadingLabel="Disabling…"
+                          >
+                            Yes, disable
+                          </Button>
+                          <Button
+                            variant="outline"
+                            onClick={() => setOpen(null)}
+                            disabled={busy}
+                          >
+                            Keep access
+                          </Button>
+                        </div>
+                      </div>
                     )}
                   </li>
                 );

@@ -26,10 +26,11 @@ def verify_password(password: str, password_hash: str | None) -> bool:
     )
 
 
-def create_token(user_id: int) -> str:
+def create_token(user_id: int, version: int = 0) -> str:
     now = datetime.now(UTC)
     payload = {
         "sub": str(user_id),
+        "ver": version,
         "jti": uuid.uuid4().hex,
         "iat": now,
         "exp": now + timedelta(minutes=settings.jwt_expire_minutes),

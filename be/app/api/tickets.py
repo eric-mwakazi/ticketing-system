@@ -216,6 +216,7 @@ def list_tickets(
     ] = None,
     team_id: Annotated[int | None, Query(description="Filter")] = None,
     assigned_to_id: Annotated[int | None, Query(description="Filter")] = None,
+    created_by_id: Annotated[int | None, Query(description="Filter")] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> dict[str, Any]:
@@ -234,6 +235,8 @@ def list_tickets(
         query = query.where(Ticket.team_id == team_id)
     if assigned_to_id is not None:
         query = query.where(Ticket.assigned_to_id == assigned_to_id)
+    if created_by_id is not None:
+        query = query.where(Ticket.created_by_id == created_by_id)
 
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     page = (
@@ -351,6 +354,10 @@ def _resolve_assignment(
     assignee = db.get(User, assigned_to_id)
     if assignee is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+    if not assignee.is_active:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "That user's account is disabled"
+        )
     if team.id not in assignee.teams:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "That user is not a member of this team"

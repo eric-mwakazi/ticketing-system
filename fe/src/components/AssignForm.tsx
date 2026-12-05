@@ -87,7 +87,9 @@ export function AssignForm({ ticket, onAssigned }: AssignFormProps) {
   }
 
   const { teams, users } = load.directory;
-  const members = users.filter((u) => u.teams.some((t) => t.id === teamId));
+  const members = users.filter(
+    (u) => u.status !== "disabled" && u.teams.some((t) => t.id === teamId),
+  );
   const reassigning = ticket.assigned_to !== null;
 
   function chooseTeam(value: string) {

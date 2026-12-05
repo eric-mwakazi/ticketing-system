@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { getFileLink } from "../api/files";
 import { ApiError } from "../api/client";
 import {
   getTicket,
@@ -14,8 +13,8 @@ import { AssignForm } from "../components/AssignForm";
 import { Button } from "../components/Button";
 import { CommentsSection } from "../components/CommentsSection";
 import { StatusBadge } from "../components/StatusBadge";
+import { TicketFiles } from "../components/TicketFiles";
 import { formatDate, formatDateTime } from "../lib/dates";
-import { openInNewTab } from "../lib/openFile";
 import { STATUS_LABELS, availableMoves, canClose } from "../lib/ticketActions";
 
 type Load =
@@ -28,11 +27,6 @@ function messageOf(error: unknown): string {
   return error instanceof ApiError
     ? error.message
     : "Something went wrong. Please try again.";
-}
-
-function fileLabel(url: string, index: number): string {
-  const extension = url.split("?")[0]?.split(".").pop()?.toUpperCase();
-  return `Attachment ${index + 1}${extension && extension.length <= 5 ? ` · ${extension}` : ""}`;
 }
 
 /** One ticket: details, files, what you can do next, and the conversation. */
@@ -49,7 +43,6 @@ export function TicketPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [working, setWorking] = useState<TicketStatus | "close" | null>(null);
   const [confirmClose, setConfirmClose] = useState(false);
-  const [openingFile, setOpeningFile] = useState<number | null>(null);
 
   useEffect(() => {
     if (!token || !Number.isInteger(ticketId)) return;
@@ -150,19 +143,6 @@ export function TicketPage() {
     }
   }
 
-  async function openFile(url: string, index: number) {
-    if (!token) return;
-    setActionError(null);
-    setOpeningFile(index);
-    try {
-      await openInNewTab(() => getFileLink(token, url));
-    } catch (error) {
-      setActionError(messageOf(error));
-    } finally {
-      setOpeningFile(null);
-    }
-  }
-
   return (
     <div className="page page--ticket">
       <p>
@@ -217,27 +197,16 @@ export function TicketPage() {
         </h2>
         <p className="panel__text">{ticket.description}</p>
 
-        {ticket.attachments.length > 0 && (
-          <>
-            <h3 className="panel__subtitle">Files</h3>
-            <ul className="attachments">
-              {ticket.attachments.map((url, index) => (
-                <li key={url} className="attachment">
-                  <span>{fileLabel(url, index)}</span>
-                  <Button
-                    variant="outline"
-                    onClick={() => openFile(url, index)}
-                    loading={openingFile === index}
-                    loadingLabel="Opening…"
-                  >
-                    Open
-                    <span className="sr-only"> {fileLabel(url, index)}</span>
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+        <TicketFiles
+          ticket={ticket}
+          canAdd={!closed && who.isCreator}
+          canRemove={!closed && (who.isCreator || isAdmin)}
+          onChanged={(updated, message) => {
+            setLoad({ state: "ready", ticket: updated });
+            setActionError(null);
+            setNotice(message);
+          }}
+        />
       </section>
 
       <section className="panel" aria-labelledby="next-heading">

@@ -5,6 +5,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { NewTicketPage } from "./pages/NewTicketPage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { PendingPage } from "./pages/PendingPage";
+import { RolesPage } from "./pages/RolesPage";
 import { SignupPage } from "./pages/SignupPage";
 import { TeamsPage } from "./pages/TeamsPage";
 import { TicketPage } from "./pages/TicketPage";
@@ -60,6 +61,14 @@ export function App() {
           element={
             <RequireAdmin>
               <TeamsPage />
+            </RequireAdmin>
+          }
+        />
+        <Route
+          path="/admin/roles"
+          element={
+            <RequireAdmin>
+              <RolesPage />
             </RequireAdmin>
           }
         />

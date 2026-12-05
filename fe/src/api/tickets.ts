@@ -54,10 +54,23 @@ export interface NewTicket {
  */
 export function listTickets(
   token: string,
-  options: { status?: TicketStatus; limit?: number } = {},
+  options: {
+    status?: TicketStatus;
+    limit?: number;
+    teamId?: number;
+    assignedToId?: number;
+    createdById?: number;
+  } = {},
 ): Promise<TicketList> {
   const params = new URLSearchParams({ limit: String(options.limit ?? 200) });
   if (options.status) params.set("status", options.status);
+  if (options.teamId) params.set("team_id", String(options.teamId));
+  if (options.assignedToId) {
+    params.set("assigned_to_id", String(options.assignedToId));
+  }
+  if (options.createdById) {
+    params.set("created_by_id", String(options.createdById));
+  }
   return request<TicketList>(`/api/tickets?${params}`, { token });
 }
 
@@ -103,6 +116,22 @@ export function setTicketStatus(
   return request<TicketDetail>(`/api/tickets/${id}/status`, {
     method: "PATCH",
     body: { status },
+    token,
+  });
+}
+
+/**
+ * Replace a ticket's files. Send the whole list you want to end up with:
+ * leave one out to remove it. New files must be the creator's own uploads.
+ */
+export function setTicketAttachments(
+  token: string,
+  id: number,
+  attachments: string[],
+): Promise<TicketDetail> {
+  return request<TicketDetail>(`/api/tickets/${id}`, {
+    method: "PATCH",
+    body: { attachments },
     token,
   });
 }
