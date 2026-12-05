@@ -32,7 +32,7 @@ Settings are read from `.env` (loaded with `python-dotenv`) via `os.getenv`.
 | `SSM_PARAMETER_PREFIX` | none | e.g. `/ticketing/`; enables Parameter Store lookups |
 | `MAX_UPLOAD_MB` | `100` | Max upload size |
 | `USE_AWS_S3_AND_SSMs` | `true` | `true`: files in AWS S3, settings from SSM. `false`: files on this server, no AWS. See [Keeping files on the server](#keeping-files-on-the-server) |
-| `AWS_LOCAL_S3` | `/files/<filepath>` | Local mode only: the URL files are served from, e.g. `http://localhost:8000/files/<filepath>` |
+| `AWS_LOCAL_S3` | `/files/<filepath>` | Local mode only: the URL files are served from, e.g. `http://localhost:8000/files/` (`<filepath>` optional) |
 | `LOCAL_UPLOAD_DIR` | `uploads` | Local mode only: folder the files are written to |
 | `LOCAL_URL_EXPIRE_MINUTES` | `15` | Local mode only: how long a `getsaskey` link works |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | none | Default admin created on startup (see [Roles and the default admin](#roles-and-the-default-admin)) |
@@ -114,8 +114,8 @@ file. Ticket attachments work the same way.
 
 Things to know:
 
-- `AWS_LOCAL_S3` must end with `<filepath>` and its path must be `/files/`
-  (`http://localhost:8000/files/<filepath>` is the usual value); the host and
+- `AWS_LOCAL_S3` must point at `/files/`; `<filepath>` at the end is optional
+  (`http://localhost:8000/files/` is the usual value); the host and
   port are up to you. Behind a proxy, put the public address there. A wrong
   value stops the backend from starting, so it is noticed straight away.
 - `USE_AWS_S3_AND_SSMs` must be `true` or `false`. Anything else stops the
