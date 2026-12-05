@@ -7,17 +7,52 @@ is never overwritten.
 import logging
 
 from pydantic import EmailStr, TypeAdapter, ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import Team, User, UserRole
+from app.models import Role, RoleStatus, Team, User, UserRole
 from app.security import hash_password
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_TEAMS = ("frontend", "backend", "marketing", "finance")
+
+BUILT_IN_ROLES = {
+    UserRole.CUSTOMER: "Files tickets and sees their own attachments",
+    UserRole.SUPPORT: "Works on tickets and can open any attachment",
+    UserRole.ADMIN: "Manages users, roles and teams",
+}
+
+
+def seed_roles(db: Session) -> None:
+    """Make sure the built-in roles exist, and fix old role values.
+
+    The built-in roles are required by the code, so a missing one is always
+    re-created and an inactive one is switched back on (unlike teams, which
+    are only seeded into an empty table). Databases created before roles
+    were editable stored them in capitals (CUSTOMER); they are converted to
+    the lowercase role names.
+    """
+    existing = set(db.scalars(select(Role.name)))
+    for role, description in BUILT_IN_ROLES.items():
+        if role.value not in existing:
+            db.add(
+                Role(name=role.value, description=description, is_system=True)
+            )
+    db.flush()
+    db.execute(
+        update(Role)
+        .where(Role.is_system.is_(True), Role.status != RoleStatus.ACTIVE)
+        .values(status=RoleStatus.ACTIVE)
+    )
+    db.execute(
+        update(User)
+        .where(User.role != func.lower(User.role))
+        .values(role=func.lower(User.role))
+    )
+    db.commit()
 
 
 def seed_teams(db: Session) -> None:
@@ -40,7 +75,7 @@ def seed_admin(db: Session) -> None:
 
     if not email or not password:
         has_admin = db.scalar(
-            select(User.id).where(User.role == UserRole.ADMIN).limit(1)
+            select(User.id).where(User.role == UserRole.ADMIN.value).limit(1)
         )
         if has_admin is None:
             logger.warning(
@@ -68,7 +103,7 @@ def seed_admin(db: Session) -> None:
             name=settings.admin_name,
             email=email,
             password_hash=hash_password(password),
-            role=UserRole.ADMIN,
+            role=UserRole.ADMIN.value,
         )
     )
     try:

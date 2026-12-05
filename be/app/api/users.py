@@ -13,10 +13,11 @@ from sqlalchemy import func, select
 import app.api.utils as utils
 from app.api.deps import AdminUser, CurrentUser, DbSession
 from app.api.teams import team_out
-from app.models import Team, TeamStatus, User, UserRole
+from app.models import Role, RoleStatus, Team, TeamStatus, User, UserRole
 from app.schemas import (
     MAX_TEAMS_PER_USER,
     AssignTeamsRequest,
+    EmailLookupRequest,
     UpdateRoleRequest,
 )
 
@@ -30,6 +31,44 @@ def _get_user(db: DbSession, user_id: int) -> User:
     if user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
     return user
+
+
+def _existing_role(
+    db: DbSession, name: str, *, must_be_active: bool = False
+) -> str:
+    """Return the lowercased role name.
+
+    Raises 422 if there is no such role, and 409 if the role must be
+    active (it is being assigned) but is not.
+    """
+    name = name.strip().lower()
+    role = db.scalar(select(Role).where(Role.name == name))
+    if role is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"Unknown role: {name!r}. See GET /api/roles",
+        )
+    if must_be_active and role.status != RoleStatus.ACTIVE:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"Only active roles can be assigned. Inactive: {name!r}",
+        )
+    return name
+
+
+def _user_out(user: User, teams: dict[int, Team]) -> dict[str, Any]:
+    """A user as returned to admins. Never includes the password hash."""
+    return {
+        "id": user.id,
+        "name": user.name,
+        "email": user.email,
+        "role": user.role,
+        "is_available": user.is_available,
+        "teams": [team_out(teams[i]) for i in user.teams if i in teams],
+        "created_at": (
+            user.created_at.isoformat() if user.created_at else None
+        ),
+    }
 
 
 def _user_teams(db: DbSession, user: User) -> dict[str, Any]:
@@ -47,7 +86,7 @@ def list_users(
     _: AdminUser,
     db: DbSession,
     role: Annotated[
-        UserRole | None, Query(description="Filter by role")
+        str | None, Query(description="Filter by role name")
     ] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
@@ -55,30 +94,34 @@ def list_users(
     """List users, oldest first, so an admin can find the id to act on."""
     query = select(User)
     if role is not None:
-        query = query.where(User.role == role)
+        query = query.where(User.role == _existing_role(db, role))
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     users = db.scalars(
         query.order_by(User.id).limit(limit).offset(offset)
     ).all()
 
     teams = {t.id: t for t in db.scalars(select(Team))}
-    items = [
-        {
-            "id": u.id,
-            "name": u.name,
-            "email": u.email,
-            "role": u.role.value,
-            "is_available": u.is_available,
-            "teams": [team_out(teams[i]) for i in u.teams if i in teams],
-            "created_at": u.created_at.isoformat() if u.created_at else None,
-        }
-        for u in users
-    ]
+    items = [_user_out(u, teams) for u in users]
     return utils.resp(
         status.HTTP_200_OK,
         "success",
         "users",
         {"total": total, "limit": limit, "offset": offset, "users": items},
+    )
+
+
+@router.post("/getuserbyemail")
+def get_user_by_email(
+    body: EmailLookupRequest, _: AdminUser, db: DbSession
+) -> dict[str, Any]:
+    """Find one user by email (case-insensitive). Admin only."""
+    email = body.email.strip().lower()
+    user = db.scalar(select(User).where(User.email == email))
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+    teams = {t.id: t for t in db.scalars(select(Team))}
+    return utils.resp(
+        status.HTTP_200_OK, "success", "user", _user_out(user, teams)
     )
 
 
@@ -93,12 +136,13 @@ def update_role(
             status.HTTP_409_CONFLICT, "You cannot change your own role"
         )
     user = _get_user(db, user_id)
-    user.role = body.role
+    role = _existing_role(db, body.role, must_be_active=True)
+    user.role = role
     db.commit()
     logger.info(
         "Role changed: user=%s role=%s by=%s",
         user.id,
-        body.role.value,
+        role,
         admin.id,
     )
     return utils.resp(
@@ -109,7 +153,7 @@ def update_role(
             "id": user.id,
             "name": user.name,
             "email": user.email,
-            "role": user.role.value,
+            "role": user.role,
         },
     )
 

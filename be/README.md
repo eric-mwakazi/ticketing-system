@@ -143,20 +143,50 @@ endpoints below.
 
 ## Roles and the default admin
 
-There are three roles: `customer` (the default for signups), `support` and
-`admin`. Only an admin can change a user's role.
+A user's role is the **name** of a row in the `roles` table. Three built-in
+roles always exist: `customer` (the default for signups), `support` and
+`admin`. Admins can add more roles and update them. Only an admin can manage
+roles, change a user's role or list users.
 
 | Endpoint | Who | Description |
 | -------- | --- | ----------- |
+| `GET /api/roles?status=active` | admin | Roles with `id`, `name`, `description`, `is_system` and `status`. Only **active** roles are listed by default; use `status=inactive` or `status=all` to see the others. Use it to fill a role picker. |
+| `POST /api/roles` | admin | Add a role. Body `{"name": "reviewer", "description": "..."}`. |
+| `PATCH /api/roles/{role_id}` | admin | Update `name`, `description` and/or `status` (`active` or `inactive`). Only the fields sent change. Use `"status": "active"` to bring a role back. |
+| `PATCH /api/users/{user_id}/role` | admin | Set a user's role. Body `{"role": "reviewer"}`. Only active roles can be assigned. |
+| `POST /api/users/getuserbyemail` | admin | Find one user by email. Body `{"email": "ann@example.com"}`. Returns the same fields as the user list, or `404`. |
 | `GET /api/users?role=support&limit=50&offset=0` | admin | List users, oldest first, with id, name, email, role, `is_available`, teams and `created_at`. `role` is optional; `limit` is 1 to 200 (default 50). The response has `total`, `limit`, `offset` and `users`. Passwords are never returned. |
-| `GET /api/roles` | admin | The roles that can be assigned, each with a description. Use it to fill a role picker. |
-| `PATCH /api/users/{user_id}/role` | admin | Set a user's role. Body `{"role": "support"}`. |
+
+Every request that changes data sends it as a **JSON body**.
+
+Role rules:
+
+- **Names** are trimmed and lowercased, 2 to 20 characters, start with a
+  letter, and use only letters, numbers, `-` and `_`. They must be unique, so
+  nobody can add a second `admin`.
+- **Built-in roles** (`is_system: true`) cannot be renamed, because the code
+  gives them special permissions. Their description can be changed.
+- **Roles you add** are labels. They have the same access as a `customer`:
+  no admin actions, and they can only open their own attachments. Only
+  `support` and `admin` can open other people's attachments. Giving a custom
+  role real permissions needs a code change.
+- **Renaming** a role you added updates every user that has it.
+- **Status:** new roles are `active`. Only active roles are listed by
+  default and can be assigned (`409` otherwise). Deactivating a role does
+  not change users who already have it: they keep it, and it still shows
+  in their profile and in `GET /api/users`, until an admin moves them to
+  another role. The built-in roles are always active and cannot be
+  deactivated (`409`).
+- There is no endpoint to delete a role.
+
+User role rules:
 
 - The change applies immediately. The user does not need to log in again,
   because the role is read from the database on every request.
 - An admin cannot change their **own** role (`409`). Another admin has to do
   it, so the system can never be left without an admin.
-- An unknown role returns `422`; an unknown user returns `404`.
+- Role names are matched ignoring case. An unknown role returns `422`; an
+  unknown user returns `404`.
 
 ### Default admin
 
@@ -180,8 +210,8 @@ some admin exists).
   it from your secrets store rather than a committed file. Once real admins
   exist you can blank both settings.
 - To make an admin without the settings (for example on an old database), run
-  an `UPDATE users SET role = 'ADMIN' WHERE email = '...'` in your database.
-  Roles are stored in capitals: `CUSTOMER`, `SUPPORT`, `ADMIN`.
+  an `UPDATE users SET role = 'admin' WHERE email = '...'` in your database.
+  Roles are stored as their lowercase names: `customer`, `support`, `admin`.
 
 ## Database schema
 
@@ -199,16 +229,26 @@ erDiagram
     TICKETS ||--o{ TICKET_STATUS_HISTORY : "has"
     USERS ||--o{ TICKET_STATUS_HISTORY : "changed_by_id"
     USERS }o..o{ TEAMS : "teams (list of team ids, max 4)"
+    USERS }o..|| ROLES : "role (by name)"
 
     USERS {
         int id PK
         string name
         string email UK
         string password_hash
-        string role "customer | support | admin"
+        string role "name of a role, e.g. customer"
         bool is_available
         json teams "list of team ids, max 4"
         datetime created_at
+    }
+    ROLES {
+        int id PK
+        string name UK "max 20 chars"
+        string description "nullable"
+        bool is_system "customer, support, admin"
+        string status "active | inactive"
+        datetime created_at
+        datetime updated_at
     }
     TEAMS {
         int id PK

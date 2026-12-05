@@ -15,7 +15,7 @@ from app.database import (
     engine,
 )
 from app.logging_config import setup_logging
-from app.seed import seed_admin, seed_teams
+from app.seed import seed_admin, seed_roles, seed_teams
 
 """
 Main application entry point for the Ticketing System.
@@ -32,6 +32,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     Base.metadata.create_all(bind=engine)
     add_missing_columns()  # new columns on tables that already exist
     with SessionLocal() as db:
+        seed_roles(db)
         seed_teams(db)
         seed_admin(db)
     logger.info("Database connection OK")
