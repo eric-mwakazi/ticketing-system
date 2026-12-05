@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { TOKEN_STORAGE_KEY } from "./auth/AuthContext";
 import {
   apiResponse,
+  emptyTicketList,
   mockFetch,
   renderApp,
   sentHeaders,
@@ -29,10 +30,11 @@ describe("routing", () => {
 
   it("lets a logged-in user see the app, not the signup page", async () => {
     signedIn();
+    mockFetch(emptyTicketList());
     renderApp("/signup");
 
     expect(
-      await screen.findByRole("heading", { name: /you're signed in/i }),
+      await screen.findByRole("heading", { name: /my tickets/i }),
     ).toBeInTheDocument();
   });
 
@@ -55,7 +57,10 @@ describe("routing", () => {
 describe("logging out", () => {
   it("revokes the token on the server and returns to the login page", async () => {
     signedIn("tok-xyz");
-    const fetchMock = mockFetch(apiResponse(200, "logged out"));
+    const fetchMock = mockFetch(
+      emptyTicketList(),
+      apiResponse(200, "logged out"),
+    );
     renderApp("/");
 
     await userEvent
@@ -65,14 +70,15 @@ describe("logging out", () => {
     expect(
       await screen.findByRole("heading", { name: /log in to your account/i }),
     ).toBeInTheDocument();
-    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/auth/logout");
-    expect(sentHeaders(fetchMock)).toMatchObject({ skey: "tok-xyz" });
+    // call 0 is the ticket list the page loaded; call 1 is the logout
+    expect(fetchMock.mock.calls[1]?.[0]).toBe("/api/auth/logout");
+    expect(sentHeaders(fetchMock, 1)).toMatchObject({ skey: "tok-xyz" });
     expect(sessionStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull();
   });
 
   it("still logs out locally when the server cannot be reached", async () => {
     signedIn();
-    mockFetch(new TypeError("Failed to fetch"));
+    mockFetch(emptyTicketList(), new TypeError("Failed to fetch"));
     renderApp("/");
 
     await userEvent

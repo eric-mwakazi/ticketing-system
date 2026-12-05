@@ -5,6 +5,7 @@ import "./styles/theme.css";
 import "./styles/base.css";
 import "./styles/components.css";
 import "./styles/auth.css";
+import "./styles/app.css";
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

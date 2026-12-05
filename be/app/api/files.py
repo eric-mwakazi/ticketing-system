@@ -1,6 +1,10 @@
 """
-File endpoints: upload attachments to AWS S3 and get a short-lived
-read-only (presigned) URL to open them.
+File endpoints: upload attachments and get a short-lived read-only URL to
+open them.
+
+With USE_AWS_S3_AND_SSMs=true (default) files live in AWS S3 and the URL is an
+S3 presigned URL. With false they live on this server's disk and the URL points
+at GET /files/<filepath>, which only answers links carrying a valid signature.
 """
 
 import logging
@@ -8,7 +12,15 @@ import os
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from fastapi import (
+    APIRouter,
+    File,
+    HTTPException,
+    Request,
+    UploadFile,
+    status,
+)
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 
@@ -21,6 +33,10 @@ from app.models import Ticket, TicketAttachment, User, UserRole
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/files", tags=["files"])
+
+# Serves local files at /files/<filepath> (no /api prefix, so the link can be
+# opened straight in a browser). Registered separately in main.py.
+local_router = APIRouter(tags=["files"])
 
 
 def _storage_error(exc: Exception) -> HTTPException:
@@ -77,13 +93,13 @@ def post_file(
     )
 
 
-def _on_my_ticket(db: DbSession, user: User, url: str) -> bool:
+def _on_my_ticket(db: DbSession, user: User, key: str) -> bool:
     """Is this file attached to a ticket the user created or is assigned?"""
     found = db.scalar(
         select(TicketAttachment.id)
         .join(Ticket, Ticket.id == TicketAttachment.ticket_id)
         .where(
-            TicketAttachment.url == url.split("?", 1)[0],
+            TicketAttachment.url == storage.object_url(key),
             or_(
                 Ticket.created_by_id == user.id,
                 Ticket.assigned_to_id == user.id,
@@ -100,7 +116,7 @@ class SasRequest(BaseModel):
 
 @router.post("/getsaskey")
 def get_sas_key(
-    user: CurrentUser, body: SasRequest, db: DbSession
+    user: CurrentUser, body: SasRequest, db: DbSession, request: Request
 ) -> dict[str, Any]:
     """Return a short-lived read-only URL (presigned) for an uploaded file."""
     url = body.url
@@ -117,11 +133,13 @@ def get_sas_key(
         if (
             user.role not in staff
             and owner != str(user.id)
-            and not _on_my_ticket(db, user, url)
+            and not _on_my_ticket(db, user, key)
         ):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Access denied")
 
-        sas_url, expires_at = storage.create_presigned_url(key)
+        sas_url, expires_at = storage.create_presigned_url(
+            key, str(request.base_url)
+        )
     except (storage.StorageNotConfiguredError, *storage.STORAGE_ERRORS) as exc:
         raise _storage_error(exc) from exc
 
@@ -130,4 +148,42 @@ def get_sas_key(
         "success",
         "sas url created",
         {"sasUrl": sas_url, "expiresAt": expires_at.isoformat()},
+    )
+
+
+@local_router.get("/files/{filepath:path}")
+def read_local_file(
+    filepath: str, expires: int = 0, sig: str = ""
+) -> FileResponse:
+    """Download a file kept on this server. Needs a link from getsaskey.
+
+    The signature in the link is the permission check: it proves the backend
+    handed this link to someone allowed to see the file, and it stops working
+    when `expires` passes. Only used when USE_AWS_S3_AND_SSMs=false.
+    """
+    if not storage.use_local():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not Found")
+    key = storage.clean_key(filepath)
+    if key is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found")
+    if not storage.verify_local_link(key, expires, sig):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "This link is invalid or has expired"
+        )
+    path = storage.local_file_path(key)
+    if path is None or not path.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "File not found")
+
+    # Only types we allow on upload are shown in the browser, and always with
+    # the type we decide from the extension, never one the file claims.
+    media_type = storage.ALLOWED_TYPES.get(path.suffix.lower())
+    return FileResponse(
+        path,
+        media_type=media_type or "application/octet-stream",
+        filename=path.name,
+        content_disposition_type="inline" if media_type else "attachment",
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, max-age=300",
+        },
     )

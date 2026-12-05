@@ -16,6 +16,7 @@ from app.api import (
     users,
 )
 from app.api.errors import register_exception_handlers
+from app.config import settings
 from app.database import (
     Base,
     SessionLocal,
@@ -45,6 +46,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         seed_teams(db)
         seed_admin(db)
     logger.info("Database connection OK")
+    if settings.use_aws_s3_and_ssm:
+        logger.info("File storage: AWS S3 (settings from SSM / .env)")
+    else:
+        logger.info(
+            "File storage: local disk at %s, served at %s",
+            settings.local_upload_dir,
+            settings.aws_local_s3,
+        )
     yield
     engine.dispose()
 
@@ -54,6 +63,7 @@ register_exception_handlers(app)
 app.include_router(health.router, prefix="/api")
 app.include_router(auth.router, prefix="/api")
 app.include_router(files.router, prefix="/api")
+app.include_router(files.local_router)  # /files/<filepath>, no /api
 app.include_router(roles.router, prefix="/api")
 app.include_router(teams.router, prefix="/api")
 app.include_router(users.router, prefix="/api")

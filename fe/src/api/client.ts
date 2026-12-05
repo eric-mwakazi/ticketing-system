@@ -31,6 +31,7 @@ interface Envelope<T> {
 
 interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
+  /** Sent as JSON, or as multipart when it is a FormData (file uploads). */
   body?: unknown;
   /** The idToken from login, sent in the `skey` header. */
   token?: string | null;
@@ -38,6 +39,16 @@ interface RequestOptions {
 
 export const NETWORK_ERROR_MESSAGE =
   "We couldn't reach the server. Check your connection and try again.";
+
+/**
+ * Called when the server rejects a logged-in request with 401 (the token
+ * expired or was revoked). The auth provider uses it to end the session.
+ */
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: (() => void) | null) {
+  unauthorizedHandler = handler;
+}
 
 /** The backend lists validation problems as [{field, message}, ...]. */
 function fieldErrorsFrom(data: unknown): FieldErrors {
@@ -64,7 +75,10 @@ export async function request<T>(
   { method = "GET", body, token }: RequestOptions = {},
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const isForm = typeof FormData !== "undefined" && body instanceof FormData;
+  // For FormData the browser sets the multipart Content-Type itself.
+  if (body !== undefined && !isForm)
+    headers["Content-Type"] = "application/json";
   if (token) headers["skey"] = token;
 
   let response: Response;
@@ -72,7 +86,12 @@ export async function request<T>(
     response = await fetch(`${BASE_URL}${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body:
+        body === undefined
+          ? undefined
+          : isForm
+            ? (body as FormData)
+            : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, NETWORK_ERROR_MESSAGE);
@@ -86,6 +105,7 @@ export async function request<T>(
   }
 
   if (!response.ok) {
+    if (response.status === 401 && token) unauthorizedHandler?.();
     throw new ApiError(
       response.status,
       envelope?.message ??

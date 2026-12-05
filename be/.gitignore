@@ -223,3 +223,6 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 *.db
+
+# Files kept on the server when USE_AWS_S3_AND_SSMs=false
+uploads/

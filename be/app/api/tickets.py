@@ -150,7 +150,7 @@ def _attachment_urls(
                     else "Attachments must be files the ticket's "
                     "creator uploaded",
                 )
-            cleaned.append(url.split("?", 1)[0])
+            cleaned.append(storage.object_url(key))
     except storage.StorageNotConfiguredError as exc:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,

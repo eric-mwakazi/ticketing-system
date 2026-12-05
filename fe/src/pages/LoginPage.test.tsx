@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { TOKEN_STORAGE_KEY } from "../auth/AuthContext";
 import {
   apiResponse,
+  emptyTicketList,
   mockFetch,
   mockPendingFetch,
   renderApp,
@@ -71,13 +72,14 @@ describe("LoginPage", () => {
   it("logs in, keeps the token and lands on the signed-in page", async () => {
     const fetchMock = mockFetch(
       apiResponse(200, "login successful", { idToken: "tok-abc" }),
+      emptyTicketList(),
     );
     renderApp("/login");
 
     await fillAndSubmit("  ann@example.com ", "secret123");
 
     expect(
-      await screen.findByRole("heading", { name: /you're signed in/i }),
+      await screen.findByRole("heading", { name: /my tickets/i }),
     ).toBeInTheDocument();
     expect(sessionStorage.getItem(TOKEN_STORAGE_KEY)).toBe("tok-abc");
     expect(sentBody(fetchMock)).toEqual({
@@ -147,11 +149,12 @@ describe("LoginPage", () => {
 
   it("sends people who are already logged in to the app", async () => {
     sessionStorage.setItem(TOKEN_STORAGE_KEY, "tok");
+    mockFetch(emptyTicketList());
     renderApp("/login");
 
     await waitFor(() =>
       expect(
-        screen.getByRole("heading", { name: /you're signed in/i }),
+        screen.getByRole("heading", { name: /my tickets/i }),
       ).toBeInTheDocument(),
     );
   });

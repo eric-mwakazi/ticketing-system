@@ -1,8 +1,10 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { GuestOnly, RequireAuth } from "./auth/routes";
-import { HomePage } from "./pages/HomePage";
+import { AppShell } from "./components/AppShell";
 import { LoginPage } from "./pages/LoginPage";
+import { NewTicketPage } from "./pages/NewTicketPage";
 import { SignupPage } from "./pages/SignupPage";
+import { TicketsPage } from "./pages/TicketsPage";
 
 export function App() {
   return (
@@ -24,13 +26,15 @@ export function App() {
         }
       />
       <Route
-        path="/"
         element={
           <RequireAuth>
-            <HomePage />
+            <AppShell />
           </RequireAuth>
         }
-      />
+      >
+        <Route path="/" element={<TicketsPage />} />
+        <Route path="/tickets/new" element={<NewTicketPage />} />
+      </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
