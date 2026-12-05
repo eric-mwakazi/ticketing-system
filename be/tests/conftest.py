@@ -14,6 +14,9 @@ os.environ["AWS_SECRET_ACCESS_KEY"] = "testing"
 os.environ["AWS_DEFAULT_REGION"] = "eu-west-1"
 os.environ.pop("AWS_REGION", None)
 os.environ.pop("AWS_PROFILE", None)
+# A local .env may define a default admin; tests must start with none.
+os.environ["ADMIN_EMAIL"] = ""
+os.environ["ADMIN_PASSWORD"] = ""
 
 from collections.abc import Iterator  # noqa: E402
 from typing import Any  # noqa: E402
@@ -23,7 +26,7 @@ import boto3  # noqa: E402
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from moto import mock_aws  # noqa: E402
-from sqlalchemy import update  # noqa: E402
+from sqlalchemy import select, update  # noqa: E402
 
 from app import storage  # noqa: E402
 from app.database import Base, SessionLocal, engine  # noqa: E402
@@ -113,3 +116,15 @@ def other_headers(client: TestClient) -> dict[str, str]:
 @pytest.fixture
 def support_headers(client: TestClient) -> dict[str, str]:
     return register(client, "support@example.com", UserRole.SUPPORT)
+
+
+@pytest.fixture
+def admin_headers(client: TestClient) -> dict[str, str]:
+    return register(client, "admin@example.com", UserRole.ADMIN)
+
+
+def user_id_of(email: str) -> int:
+    with SessionLocal() as db:
+        user = db.scalar(select(User).where(User.email == email))
+        assert user is not None
+        return user.id
