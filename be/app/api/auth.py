@@ -11,7 +11,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
 import app.api.utils as utils
-from app.api.deps import Claims, DbSession
+from app.api.deps import Claims, CurrentUser, DbSession
 from app.models import RevokedToken, User, UserRole
 from app.schemas import LoginRequest, SignupRequest
 from app.security import create_token, hash_password, verify_password
@@ -64,6 +64,22 @@ def login(body: LoginRequest, db: DbSession) -> dict[str, Any]:
         "success",
         "login successful",
         {"idToken": create_token(user.id)},
+    )
+
+
+@router.get("/me")
+def me(user: CurrentUser) -> dict[str, Any]:
+    """Who is logged in. The app uses this to decide what to show."""
+    return utils.resp(
+        status.HTTP_200_OK,
+        "success",
+        "current user",
+        {
+            "id": user.id,
+            "name": user.name,
+            "email": user.email,
+            "role": user.role,
+        },
     )
 
 

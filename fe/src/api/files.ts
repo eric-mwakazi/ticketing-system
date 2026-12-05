@@ -16,3 +16,16 @@ export function uploadFile(token: string, file: File): Promise<UploadedFile> {
     token,
   });
 }
+
+/**
+ * A short-lived link that opens an uploaded file in the browser. The file
+ * itself is private, so every view asks the backend for a fresh link.
+ */
+export async function getFileLink(token: string, url: string): Promise<string> {
+  const data = await request<{ sasUrl: string }>("/api/files/getsaskey", {
+    method: "POST",
+    body: { url },
+    token,
+  });
+  return data.sasUrl;
+}

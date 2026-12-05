@@ -13,3 +13,20 @@ export function GuestOnly({ children }: { children: ReactNode }) {
   const { token } = useAuth();
   return token ? <Navigate to="/" replace /> : children;
 }
+
+/**
+ * Admin pages. Waits until the server has said who you are, and sends
+ * everyone who is not an admin back to their tickets.
+ */
+export function RequireAdmin({ children }: { children: ReactNode }) {
+  const { me, isAdmin } = useAuth();
+  if (!me) {
+    return (
+      <p className="state" role="status">
+        <span className="spinner spinner--dark" aria-hidden="true" />
+        Checking your access…
+      </p>
+    );
+  }
+  return isAdmin ? children : <Navigate to="/" replace />;
+}

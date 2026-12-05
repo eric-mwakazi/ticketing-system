@@ -10,6 +10,7 @@ from app.api import (
     comments,
     files,
     health,
+    notifications,
     roles,
     teams,
     tickets,
@@ -69,3 +70,4 @@ app.include_router(teams.router, prefix="/api")
 app.include_router(users.router, prefix="/api")
 app.include_router(tickets.router, prefix="/api")
 app.include_router(comments.router, prefix="/api")
+app.include_router(notifications.router, prefix="/api")

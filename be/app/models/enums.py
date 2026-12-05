@@ -45,3 +45,17 @@ Enum definition for team statuses. Only active teams can be assigned to users.
 class TeamStatus(enum.StrEnum):
     ACTIVE = "active"
     INACTIVE = "inactive"
+
+
+"""
+Enum definition for the kinds of notification a user can receive.
+"""
+
+
+class NotificationType(enum.StrEnum):
+    NEW_TICKET = "new_ticket"  # to admins: a ticket is waiting to be assigned
+    ASSIGNED = "assigned"  # to the creator: their ticket was assigned
+    ASSIGNED_TO_YOU = "assigned_to_you"  # to the assignee
+    STATUS_CHANGED = "status_changed"
+    COMMENT = "comment"
+    CLOSED = "closed"  # to the assignee: the creator closed the ticket

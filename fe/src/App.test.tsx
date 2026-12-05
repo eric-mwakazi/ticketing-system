@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 import { TOKEN_STORAGE_KEY } from "./auth/AuthContext";
 import {
   apiResponse,
+  callsTo,
   emptyTicketList,
   mockFetch,
   renderApp,
-  sentHeaders,
   signedIn,
 } from "./test/utils";
 
@@ -70,9 +70,9 @@ describe("logging out", () => {
     expect(
       await screen.findByRole("heading", { name: /log in to your account/i }),
     ).toBeInTheDocument();
-    // call 0 is the ticket list the page loaded; call 1 is the logout
-    expect(fetchMock.mock.calls[1]?.[0]).toBe("/api/auth/logout");
-    expect(sentHeaders(fetchMock, 1)).toMatchObject({ skey: "tok-xyz" });
+    const [logoutCall] = callsTo(fetchMock, "/api/auth/logout");
+    expect(logoutCall).toBeDefined();
+    expect(logoutCall?.[1].headers).toMatchObject({ skey: "tok-xyz" });
     expect(sessionStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull();
   });
 

@@ -1,9 +1,11 @@
 import { Navigate, Route, Routes } from "react-router-dom";
-import { GuestOnly, RequireAuth } from "./auth/routes";
+import { GuestOnly, RequireAdmin, RequireAuth } from "./auth/routes";
 import { AppShell } from "./components/AppShell";
 import { LoginPage } from "./pages/LoginPage";
 import { NewTicketPage } from "./pages/NewTicketPage";
+import { PendingPage } from "./pages/PendingPage";
 import { SignupPage } from "./pages/SignupPage";
+import { TicketPage } from "./pages/TicketPage";
 import { TicketsPage } from "./pages/TicketsPage";
 
 export function App() {
@@ -34,6 +36,15 @@ export function App() {
       >
         <Route path="/" element={<TicketsPage />} />
         <Route path="/tickets/new" element={<NewTicketPage />} />
+        <Route path="/tickets/:id" element={<TicketPage />} />
+        <Route
+          path="/admin/pending"
+          element={
+            <RequireAdmin>
+              <PendingPage />
+            </RequireAdmin>
+          }
+        />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -220,6 +220,19 @@ class TicketStatusRequest(BaseModel):
         return value
 
 
+class MarkReadRequest(BaseModel):
+    """Mark some notifications read (`ids`), or all of them (`all`)."""
+
+    ids: list[int] | None = Field(default=None, max_length=100)
+    all: bool = False
+
+    @model_validator(mode="after")
+    def _one_choice(self) -> "MarkReadRequest":
+        if bool(self.ids) == self.all:
+            raise ValueError("send either a non-empty ids list or all: true")
+        return self
+
+
 class CommentRequest(BaseModel):
     body: str = Field(min_length=1, max_length=5000)
 

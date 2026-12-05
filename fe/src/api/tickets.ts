@@ -22,6 +22,18 @@ export interface Ticket {
   closed_at: string | null;
 }
 
+export interface HistoryItem {
+  from_status: TicketStatus | null;
+  to_status: TicketStatus;
+  changed_by_id: number;
+  changed_at: string;
+}
+
+/** One ticket with its status history. */
+export interface TicketDetail extends Ticket {
+  history: HistoryItem[];
+}
+
 export interface TicketList {
   total: number;
   limit: number;
@@ -40,8 +52,19 @@ export interface NewTicket {
  * The tickets this person created or is assigned (admins get every ticket).
  * 200 is the most the backend returns in one go.
  */
-export function listTickets(token: string, limit = 200): Promise<TicketList> {
-  return request<TicketList>(`/api/tickets?limit=${limit}`, { token });
+export function listTickets(
+  token: string,
+  options: { status?: TicketStatus; limit?: number } = {},
+): Promise<TicketList> {
+  const params = new URLSearchParams({ limit: String(options.limit ?? 200) });
+  if (options.status) params.set("status", options.status);
+  return request<TicketList>(`/api/tickets?${params}`, { token });
+}
+
+/** How many tickets are waiting to be assigned (an admin sees all of them). */
+export async function countPending(token: string): Promise<number> {
+  const list = await listTickets(token, { status: "pending", limit: 1 });
+  return list.total;
 }
 
 export function createTicket(
@@ -51,6 +74,35 @@ export function createTicket(
   return request<Ticket>("/api/tickets", {
     method: "POST",
     body: ticket,
+    token,
+  });
+}
+
+export function getTicket(token: string, id: number): Promise<TicketDetail> {
+  return request<TicketDetail>(`/api/tickets/${id}`, { token });
+}
+
+export function assignTicket(
+  token: string,
+  id: number,
+  teamId: number,
+  assignedToId: number,
+): Promise<TicketDetail> {
+  return request<TicketDetail>(`/api/tickets/${id}/assignment`, {
+    method: "PATCH",
+    body: { team_id: teamId, assigned_to_id: assignedToId },
+    token,
+  });
+}
+
+export function setTicketStatus(
+  token: string,
+  id: number,
+  status: TicketStatus,
+): Promise<TicketDetail> {
+  return request<TicketDetail>(`/api/tickets/${id}/status`, {
+    method: "PATCH",
+    body: { status },
     token,
   });
 }

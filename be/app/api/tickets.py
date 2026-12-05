@@ -26,7 +26,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
 import app.api.utils as utils
-from app import storage
+from app import notifications, storage
 from app.api.deps import AdminUser, CurrentUser, DbSession
 from app.models import (
     Team,
@@ -196,6 +196,7 @@ def create_ticket(
     db.add(ticket)
     db.flush()  # get the id for the history row
     _record(db, ticket, None, TicketStatus.PENDING, user)
+    notifications.new_ticket(db, ticket, user)
     db.commit()
     logger.info("Ticket created: id=%s by=%s", ticket.id, user.id)
     return utils.resp(
@@ -361,11 +362,15 @@ def _apply_assignment(
     db: DbSession, ticket: Ticket, team: Team, assignee: User, admin: User
 ) -> None:
     """Set team and assignee. A pending ticket becomes todo."""
+    changed = ticket.team_id != team.id or ticket.assigned_to_id != assignee.id
     ticket.team_id = team.id
     ticket.assigned_to_id = assignee.id
     if ticket.status == TicketStatus.PENDING:
         ticket.status = TicketStatus.TODO
         _record(db, ticket, TicketStatus.PENDING, TicketStatus.TODO, admin)
+        changed = True
+    if changed:
+        notifications.assigned(db, ticket, team, assignee, admin)
 
 
 @router.patch("/{ticket_id}/assignment")
@@ -446,6 +451,7 @@ def change_status(
     if new == TicketStatus.CLOSED:
         ticket.closed_at = func.now()
     _record(db, ticket, old, new, user)
+    notifications.status_changed(db, ticket, new, user)
     db.commit()
     logger.info(
         "Ticket status: id=%s %s -> %s by=%s",

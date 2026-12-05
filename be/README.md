@@ -350,6 +350,33 @@ Upload files first with `POST /api/files/postfile`, then put the returned
 - Only the author can edit a comment. The author or an admin can delete it.
 - Comments are read-only once the ticket is closed (`409`).
 
+## Notifications
+
+People are told when something happens to a ticket they are part of. The
+notification is saved in the same step as the thing it reports, so it exists
+only if that thing really happened. The person who did the thing is never
+notified about it.
+
+| Event | Who is notified |
+| ----- | --------------- |
+| New ticket filed | every admin (except the creator) |
+| Assigned or reassigned (only if the team or person changed) | the creator, and the assignee |
+| Status changed | the creator and the assignee |
+| Ticket closed (only the creator can) | the assignee |
+| Comment added | the creator and the assignee; also every admin while the ticket has no assignee yet |
+
+Editing or deleting a comment, and editing a ticket, do not notify anyone.
+
+| Endpoint | Description |
+| -------- | ----------- |
+| `GET /api/notifications?unread=true&limit=20&offset=0` | Your notifications, newest first. The response has `total`, `unread` (your total unread count), `limit`, `offset` and `notifications` (`id`, `type`, `message`, `ticket_id`, `actor`, `created_at`, `read`). |
+| `GET /api/notifications/unread-count` | Just `{"unread": 3}`. Cheap enough to check every 30 seconds for a bell badge. |
+| `POST /api/notifications/read` | Mark read. Body `{"ids": [1, 2]}` (up to 100) or `{"all": true}`. Only your own are touched. Returns `marked` and `unread`. |
+| `GET /api/auth/me` | Who is logged in: `id`, `name`, `email`, `role`. The app uses it to show admin-only pages. |
+
+Types: `new_ticket`, `assigned`, `assigned_to_you`, `status_changed`,
+`comment`, `closed`. Notifications are kept; there is no clean-up job yet.
+
 ## Database schema
 
 Tables are created automatically on every start if they don't exist. If a
@@ -364,6 +391,8 @@ erDiagram
     USERS ||--o{ TICKETS : "creates (created_by_id)"
     USERS |o--o{ TICKETS : "is assigned (assigned_to_id)"
     TICKETS ||--o{ TICKET_STATUS_HISTORY : "has"
+    TICKETS ||--o{ NOTIFICATIONS : "about"
+    USERS ||--o{ NOTIFICATIONS : "receives (user_id)"
     TICKETS ||--o{ TICKET_ATTACHMENTS : "has"
     TICKETS ||--o{ TICKET_COMMENTS : "has"
     USERS ||--o{ TICKET_COMMENTS : "writes (author_id)"
@@ -410,6 +439,16 @@ erDiagram
         datetime created_at
         datetime updated_at
         datetime closed_at "nullable"
+    }
+    NOTIFICATIONS {
+        int id PK
+        int user_id FK
+        int ticket_id FK
+        int actor_id FK "nullable"
+        string type "new_ticket | assigned | assigned_to_you | status_changed | comment | closed"
+        string message
+        datetime created_at
+        datetime read_at "nullable = unread"
     }
     TICKET_ATTACHMENTS {
         int id PK

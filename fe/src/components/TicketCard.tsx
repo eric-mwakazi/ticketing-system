@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import type { Ticket } from "../api/tickets";
 import { formatDate } from "../lib/dates";
 import { StatusBadge } from "./StatusBadge";
@@ -27,7 +28,11 @@ export function TicketCard({ ticket, view }: TicketCardProps) {
   return (
     <li className="ticket">
       <div className="ticket__top">
-        <h3 className="ticket__title">{ticket.title}</h3>
+        <h3 className="ticket__title">
+          <Link to={`/tickets/${ticket.id}`} className="ticket__link">
+            {ticket.title}
+          </Link>
+        </h3>
         <StatusBadge status={ticket.status} />
       </div>
       <p className="ticket__excerpt">{excerpt(ticket.description)}</p>
