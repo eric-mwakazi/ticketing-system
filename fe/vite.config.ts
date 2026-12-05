@@ -8,11 +8,11 @@ export default defineConfig(({ mode }) => {
   // Vite does not put .env values on process.env for this file, so load them.
   const env = { ...loadEnv(mode, process.cwd(), ""), ...process.env };
   const backend = env.VITE_PROXY_TARGET || "http://localhost:8000";
-
+  const port = Number(env.VITE_PORT || 3000);
   return {
     plugins: [react()],
     server: {
-      port: 5173,
+      port: port,
       proxy: { "/api": { target: backend, changeOrigin: true } },
     },
     test: {

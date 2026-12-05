@@ -1,0 +1,37 @@
+
+services:
+  backend:
+    image: mwakazi/ticketing-system:be-release
+    container_name: ticketing-backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    # dev environment variables
+    env_file:
+      - ../be/.env
+    volumes:
+      - ../be/uploads:/data/uploads
+    # production environment variables
+    # env_file:
+    #   - /opt/ticketing-system/prod/.env.prod
+    # production uploads volume
+    # volumes:
+    #   - /opt/ticketing-system/uploads:/data/uploads
+
+    networks:
+      - ticketing-network
+
+  frontend:
+    image: mwakazi/ticketing-system:fe-release
+    container_name: ticketing-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - ticketing-network
+
+networks:
+  ticketing-network:
+    driver: bridge
