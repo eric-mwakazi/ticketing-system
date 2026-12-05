@@ -1,8 +1,16 @@
-import { useId, type Ref, type SelectHTMLAttributes } from "react";
+import {
+  useId,
+  type ReactNode,
+  type Ref,
+  type SelectHTMLAttributes,
+} from "react";
+
+type Value = string | number;
 
 interface Option {
-  value: number;
+  value: Value;
   label: string;
+  disabled?: boolean;
 }
 
 interface SelectFieldProps extends Omit<
@@ -12,10 +20,11 @@ interface SelectFieldProps extends Omit<
   label: string;
   options: Option[];
   /** The chosen option, or "" for none. */
-  value: number | "";
-  placeholder: string;
+  value: Value | "";
+  /** Text for the empty choice. Leave out when a choice is always made. */
+  placeholder?: string;
   error?: string;
-  hint?: string;
+  hint?: ReactNode;
   ref?: Ref<HTMLSelectElement>;
 }
 
@@ -51,9 +60,13 @@ export function SelectField({
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
       >
-        <option value="">{placeholder}</option>
+        {placeholder !== undefined && <option value="">{placeholder}</option>}
         {options.map((option) => (
-          <option key={option.value} value={option.value}>
+          <option
+            key={option.value}
+            value={option.value}
+            disabled={option.disabled}
+          >
             {option.label}
           </option>
         ))}

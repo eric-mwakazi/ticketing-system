@@ -24,6 +24,11 @@ export interface Directory {
 
 let cached: { token: string; at: number; value: Promise<Directory> } | null =
   null;
+
+/** Forget the saved teams and people, after an admin changes either. */
+export function clearDirectoryCache(): void {
+  cached = null;
+}
 const CACHE_MS = 60_000;
 
 /**

@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { loadDirectory, type Directory } from "../api/directory";
 import { ApiError } from "../api/client";
 import { assignTicket, type TicketDetail } from "../api/tickets";
@@ -143,9 +144,15 @@ export function AssignForm({ ticket, onAssigned }: AssignFormProps) {
             label: `${u.name} (${u.email})`,
           }))}
           hint={
-            teamId !== "" && members.length === 0
-              ? "Nobody is in this team yet. Add people to it first."
-              : undefined
+            teamId !== "" && members.length === 0 ? (
+              <>
+                Nobody is in this team yet.{" "}
+                <Link to="/admin/teams" className="link">
+                  Add people to it
+                </Link>{" "}
+                first.
+              </>
+            ) : undefined
           }
           onChange={(event) =>
             setUserId(

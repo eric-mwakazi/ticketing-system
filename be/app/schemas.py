@@ -28,6 +28,20 @@ class SignupRequest(BaseModel):
     _pw = field_validator("password")(_check_bcrypt_limit)
 
 
+class AdminCreateUserRequest(SignupRequest):
+    """An admin adds a person: same details as signup, plus a role and teams."""
+
+    role: str = Field(
+        default="customer", min_length=1, max_length=ROLE_NAME_MAX_LENGTH
+    )
+    team_ids: list[int] = Field(default_factory=list, max_length=4)
+
+    @field_validator("team_ids")
+    @classmethod
+    def _unique_teams(cls, value: list[int]) -> list[int]:
+        return list(dict.fromkeys(value))  # drop duplicates, keep order
+
+
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=72)

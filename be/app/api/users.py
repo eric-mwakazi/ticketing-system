@@ -1,5 +1,6 @@
 """
-Admin actions on users: list users, change a role and manage team membership.
+Admin actions on users: add and list users, change a role and manage team
+membership.
 A user can be in at most MAX_TEAMS_PER_USER teams, and only active teams can
 be assigned. A user can view their own teams.
 """
@@ -9,6 +10,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 import app.api.utils as utils
 from app.api.deps import AdminUser, CurrentUser, DbSession
@@ -16,10 +18,12 @@ from app.api.teams import team_out
 from app.models import Role, RoleStatus, Team, TeamStatus, User, UserRole
 from app.schemas import (
     MAX_TEAMS_PER_USER,
+    AdminCreateUserRequest,
     AssignTeamsRequest,
     EmailLookupRequest,
     UpdateRoleRequest,
 )
+from app.security import hash_password
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +83,63 @@ def _user_teams(db: DbSession, user: User) -> dict[str, Any]:
         "user_id": user.id,
         "teams": [team_out(teams[i]) for i in user.teams if i in teams],
     }
+
+
+@router.post("", status_code=status.HTTP_201_CREATED)
+def create_user(
+    body: AdminCreateUserRequest, admin: AdminUser, db: DbSession
+) -> dict[str, Any]:
+    """Add a person with a role (and teams) in one step. Admin only.
+
+    Everything is checked before anything is saved. The password is set here
+    and hashed like any other; the person can log in with it straight away.
+    """
+    email = body.email.lower()
+    if db.scalar(select(User.id).where(User.email == email)) is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Email already in use")
+    role = _existing_role(db, body.role, must_be_active=True)
+
+    found = {
+        t.id: t
+        for t in db.scalars(select(Team).where(Team.id.in_(body.team_ids)))
+    }
+    missing = [i for i in body.team_ids if i not in found]
+    if missing:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, f"Team not found: {missing}"
+        )
+    inactive = [t.name for t in found.values() if t.status != TeamStatus.ACTIVE]
+    if inactive:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"Only active teams can be assigned. Inactive: {inactive}",
+        )
+
+    user = User(
+        name=body.name,
+        email=email,
+        password_hash=hash_password(body.password),
+        role=role,
+        teams=list(body.team_ids),
+    )
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError:  # someone else used the email a moment ago
+        db.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Email already in use"
+        ) from None
+    logger.info(
+        "User added by admin: id=%s role=%s by=%s", user.id, role, admin.id
+    )
+    teams = {t.id: t for t in db.scalars(select(Team))}
+    return utils.resp(
+        status.HTTP_201_CREATED,
+        "success",
+        "user created",
+        _user_out(user, teams),
+    )
 
 
 @router.get("")
