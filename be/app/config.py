@@ -34,12 +34,16 @@ def _flag(names: tuple[str, ...], default: bool) -> bool:
 
 def _local_file_url(use_aws: bool) -> str:
     """URL template for files kept on this server, e.g.
-    http://localhost:8000/files/<filepath>. The backend serves /files/, so the
-    path part has to be exactly that; the host part is free."""
+    http://localhost:8000/files/<filepath>, or just the base
+    http://localhost:8000/files/. The backend serves /files/, so the path
+    part has to be exactly that; the host part is free."""
     template = os.getenv("AWS_LOCAL_S3", "").strip() or "/files/<filepath>"
     if use_aws:
         return template  # not used, so not checked
     placeholder = "<filepath>"
+    # A base URL like https://host/files/ means "<filepath> goes at the end".
+    if placeholder not in template:
+        template = template.rstrip("/") + "/" + placeholder
     if template.count(placeholder) != 1 or not template.endswith(placeholder):
         raise RuntimeError(
             "AWS_LOCAL_S3 must end with <filepath>, for example "
@@ -48,7 +52,7 @@ def _local_file_url(use_aws: bool) -> str:
     if urlparse(template.replace(placeholder, "x")).path != "/files/x":
         raise RuntimeError(
             "AWS_LOCAL_S3 must serve files from /files/, for example "
-            "http://localhost:8000/files/<filepath>"
+            "http://localhost:8000/files/"
         )
     return template
 
@@ -75,7 +79,15 @@ class Settings:
     )
     # Used when use_aws_s3_and_ssm is false.
     aws_local_s3: str = _local_file_url(use_aws_s3_and_ssm)
-    local_upload_dir: str = os.getenv("LOCAL_UPLOAD_DIR", "uploads")
+    # IN_VERCEL=true: files go to /tmp/uploads, the only writable path on
+    # Vercel. Otherwise LOCAL_UPLOAD_DIR, default "uploads". AWS_LOCAL_S3
+    # (above) sets the URL they are served from.
+    in_vercel: bool = _flag(("IN_VERCEL",), False)
+    local_upload_dir: str = (
+        "/tmp/uploads"  # noqa: S108
+        if in_vercel
+        else os.getenv("LOCAL_UPLOAD_DIR", "uploads")
+    )
     local_url_expire_minutes: int = int(
         os.getenv("LOCAL_URL_EXPIRE_MINUTES", "15")
     )

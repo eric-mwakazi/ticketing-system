@@ -33,7 +33,7 @@ jobs:
       - run: npm ci
       - run: npm run ci
 
-  push:
+  build-and-push:
     needs: checks
     runs-on: ubuntu-latest
     steps:
