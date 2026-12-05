@@ -1,23 +1,36 @@
 """
-AWS S3 helpers: upload a file and create presigned read URLs.
+File storage: upload a file and create short-lived read URLs.
 
-Settings are read from AWS Systems Manager Parameter Store (when
-SSM_PARAMETER_PREFIX is set), then from the environment, then defaults.
+Two backends, chosen by USE_AWS_S3_AND_SSMs:
+
+- true (default): AWS S3. Settings are read from AWS Systems Manager
+  Parameter Store (when
+  SSM_PARAMETER_PREFIX is set), then from the environment, then defaults.
 AWS credentials for S3 come from the standard boto3 chain (IAM role,
 AWS_* env vars, ~/.aws) unless S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY
 are provided.
+- false: the server's own disk (LOCAL_UPLOAD_DIR). Nothing talks to AWS. The
+  backend serves the files at /files/<filepath> and only to links that carry a
+  valid, unexpired signature, the same idea as an S3 presigned URL.
 """
 
+import hashlib
+import hmac
 import logging
 import os
+import shutil
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any, BinaryIO
-from urllib.parse import unquote
+from urllib.parse import quote, unquote, urlparse
 
 import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
+
+from app.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +47,7 @@ ALLOWED_TYPES: dict[str, str] = {
     ".mov": "video/quicktime",
 }
 
-STORAGE_ERRORS = (BotoCoreError, ClientError)
+STORAGE_ERRORS = (BotoCoreError, ClientError, OSError)
 
 
 class StorageNotConfiguredError(RuntimeError):
@@ -140,6 +153,8 @@ def _config() -> S3Config:
 
 def upload_file(key: str, data: BinaryIO, content_type: str) -> str:
     """Upload and return the object URL (not readable without a presign)."""
+    if use_local():
+        return _local_upload(key, data)
     cfg = _config()
     cfg.client.upload_fileobj(
         data, cfg.bucket, key, ExtraArgs={"ContentType": content_type}
@@ -148,7 +163,9 @@ def upload_file(key: str, data: BinaryIO, content_type: str) -> str:
 
 
 def key_from_url(url: str) -> str | None:
-    """Return the object key if the URL points into our bucket."""
+    """Return the object key if the URL points at one of our files."""
+    if use_local():
+        return _local_key_from_url(url)
     prefix = _config().url_prefix
     if not url.startswith(prefix):
         return None
@@ -158,8 +175,21 @@ def key_from_url(url: str) -> str | None:
     return key
 
 
-def create_presigned_url(key: str) -> tuple[str, datetime]:
-    """Return a short-lived read-only URL for one object and its expiry."""
+def object_url(key: str) -> str:
+    """The stable URL stored for a file (not readable without a presign)."""
+    if use_local():
+        return settings.aws_local_s3.replace(_PLACEHOLDER, quote(key))
+    return _config().url_prefix + key
+
+
+def create_presigned_url(key: str, base_url: str = "") -> tuple[str, datetime]:
+    """Return a short-lived read-only URL for one file and its expiry.
+
+    `base_url` (this server's address) is only used to complete a relative
+    local URL; S3 URLs are always complete.
+    """
+    if use_local():
+        return _local_presigned_url(key, base_url)
     cfg = _config()
     expires_at = datetime.now(UTC) + timedelta(
         minutes=cfg.presign_expire_minutes
@@ -170,3 +200,85 @@ def create_presigned_url(key: str) -> tuple[str, datetime]:
         ExpiresIn=cfg.presign_expire_minutes * 60,
     )
     return str(url), expires_at
+
+
+# ---------------------------------------------------------------------------
+# Local disk (USE_AWS_S3_AND_SSMs=false)
+# ---------------------------------------------------------------------------
+
+LOCAL_ROUTE = "/files/"
+_PLACEHOLDER = "<filepath>"
+
+
+def use_local() -> bool:
+    return not settings.use_aws_s3_and_ssm
+
+
+def clean_key(raw: str) -> str | None:
+    """A safe relative path, or None (no .., no leading slash, no oddities)."""
+    key = unquote(raw)
+    if (
+        not key
+        or key.startswith("/")
+        or "\\" in key
+        or "\x00" in key
+        or ".." in key.split("/")
+    ):
+        return None
+    return key
+
+
+def local_file_path(key: str) -> Path | None:
+    """Where the file lives on disk, only if it is inside the upload folder."""
+    root = Path(settings.local_upload_dir).expanduser().resolve()
+    path = (root / key).resolve()
+    return path if path != root and path.is_relative_to(root) else None
+
+
+def _local_upload(key: str, data: BinaryIO) -> str:
+    path = local_file_path(key)
+    if path is None:
+        raise OSError("Invalid file path")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("xb") as out:  # "x": never overwrite an existing file
+        shutil.copyfileobj(data, out)
+    return object_url(key)
+
+
+def _local_key_from_url(url: str) -> str | None:
+    # Only the path matters, so the same file is found whether the link says
+    # localhost, 127.0.0.1 or a public name.
+    path = urlparse(url).path
+    if not path.startswith(LOCAL_ROUTE):
+        return None
+    return clean_key(path[len(LOCAL_ROUTE) :])
+
+
+def _signing_key() -> bytes:
+    # Derived from the app secret, but separate from the login-token key.
+    return hashlib.sha256(
+        b"local-file-links:" + settings.jwt_secret.encode()
+    ).digest()
+
+
+def _signature(key: str, expires: int) -> str:
+    message = f"{key}\n{expires}".encode()
+    return hmac.new(_signing_key(), message, hashlib.sha256).hexdigest()
+
+
+def verify_local_link(key: str, expires: int, signature: str) -> bool:
+    """Is this a link we signed for this file, and has it not expired?"""
+    if expires < int(time.time()):
+        return False
+    return hmac.compare_digest(_signature(key, expires), signature)
+
+
+def _local_presigned_url(key: str, base_url: str) -> tuple[str, datetime]:
+    expires_at = datetime.now(UTC) + timedelta(
+        minutes=settings.local_url_expire_minutes
+    )
+    expires = int(expires_at.timestamp())
+    link = f"{object_url(key)}?expires={expires}&sig={_signature(key, expires)}"
+    if link.startswith("/"):
+        link = base_url.rstrip("/") + link
+    return link, expires_at

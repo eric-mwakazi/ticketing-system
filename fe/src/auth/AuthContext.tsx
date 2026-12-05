@@ -2,10 +2,12 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
+import { setUnauthorizedHandler } from "../api/client";
 
 /**
  * Holds the idToken returned by login. It is kept in sessionStorage so a page
@@ -49,6 +51,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setToken(null);
   }, []);
+
+  // If the server says our token is no longer valid, end the session so the
+  // route guard sends us back to the login page.
+  useEffect(() => {
+    setUnauthorizedHandler(signOut);
+    return () => setUnauthorizedHandler(null);
+  }, [signOut]);
 
   const value = useMemo(
     () => ({ token, signIn, signOut }),

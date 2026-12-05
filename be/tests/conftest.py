@@ -16,6 +16,10 @@ os.environ["AWS_DEFAULT_REGION"] = "eu-west-1"
 os.environ.pop("AWS_REGION", None)
 os.environ.pop("AWS_PROFILE", None)
 # A local .env may define a default admin; tests must start with none.
+# The existing tests cover the AWS S3 path, whatever a local .env says.
+os.environ["USE_AWS_S3_AND_SSMs"] = "true"  # noqa: SIM112 (the name as specified)
+os.environ.pop("USE_AWS_S3_AND_SSMS", None)
+os.environ.pop("AWS_LOCAL_S3", None)
 os.environ["ADMIN_EMAIL"] = ""
 os.environ["ADMIN_PASSWORD"] = ""
 

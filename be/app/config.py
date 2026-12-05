@@ -1,4 +1,5 @@
 import os
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 
@@ -16,6 +17,42 @@ def _required(name: str) -> str:
     return value
 
 
+def _flag(names: tuple[str, ...], default: bool) -> bool:
+    """Read a true/false setting. A typo is an error, not a silent default."""
+    for name in names:
+        raw = os.getenv(name)
+        if raw is None or not raw.strip():
+            continue
+        value = raw.strip().lower()
+        if value in ("1", "true", "yes", "on"):
+            return True
+        if value in ("0", "false", "no", "off"):
+            return False
+        raise RuntimeError(f"{name} must be true or false, not {raw!r}")
+    return default
+
+
+def _local_file_url(use_aws: bool) -> str:
+    """URL template for files kept on this server, e.g.
+    http://localhost:8000/files/<filepath>. The backend serves /files/, so the
+    path part has to be exactly that; the host part is free."""
+    template = os.getenv("AWS_LOCAL_S3", "").strip() or "/files/<filepath>"
+    if use_aws:
+        return template  # not used, so not checked
+    placeholder = "<filepath>"
+    if template.count(placeholder) != 1 or not template.endswith(placeholder):
+        raise RuntimeError(
+            "AWS_LOCAL_S3 must end with <filepath>, for example "
+            "http://localhost:8000/files/<filepath>"
+        )
+    if urlparse(template.replace(placeholder, "x")).path != "/files/x":
+        raise RuntimeError(
+            "AWS_LOCAL_S3 must serve files from /files/, for example "
+            "http://localhost:8000/files/<filepath>"
+        )
+    return template
+
+
 class Settings:
     app_host: str = os.getenv("APP_HOST", "0.0.0.0")  # noqa: S104
     app_port: int = int(os.getenv("APP_PORT", "8000"))
@@ -30,6 +67,18 @@ class Settings:
     admin_name: str = os.getenv("ADMIN_NAME", "Administrator")
 
     max_upload_mb: int = int(os.getenv("MAX_UPLOAD_MB", "100"))
+
+    # true: files go to AWS S3 and settings come from SSM Parameter Store.
+    # false: files are kept on this server and nothing talks to AWS.
+    use_aws_s3_and_ssm: bool = _flag(
+        ("USE_AWS_S3_AND_SSMs", "USE_AWS_S3_AND_SSMS"), True
+    )
+    # Used when use_aws_s3_and_ssm is false.
+    aws_local_s3: str = _local_file_url(use_aws_s3_and_ssm)
+    local_upload_dir: str = os.getenv("LOCAL_UPLOAD_DIR", "uploads")
+    local_url_expire_minutes: int = int(
+        os.getenv("LOCAL_URL_EXPIRE_MINUTES", "15")
+    )
 
 
 settings = Settings()

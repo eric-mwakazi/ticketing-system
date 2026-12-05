@@ -33,6 +33,16 @@ export function apiResponse(
   );
 }
 
+/** The ticket list the signed-in page loads first. */
+export function emptyTicketList(): Response {
+  return apiResponse(200, "tickets", {
+    total: 0,
+    limit: 200,
+    offset: 0,
+    tickets: [],
+  });
+}
+
 /** Replaces fetch with a mock that returns the given responses in order. */
 export function mockFetch(...responses: (Response | Error)[]): Mock {
   const queue = [...responses];

@@ -31,6 +31,10 @@ Settings are read from `.env` (loaded with `python-dotenv`) via `os.getenv`.
 | `AWS_REGION` | none | Region used to reach Parameter Store |
 | `SSM_PARAMETER_PREFIX` | none | e.g. `/ticketing/`; enables Parameter Store lookups |
 | `MAX_UPLOAD_MB` | `100` | Max upload size |
+| `USE_AWS_S3_AND_SSMs` | `true` | `true`: files in AWS S3, settings from SSM. `false`: files on this server, no AWS. See [Keeping files on the server](#keeping-files-on-the-server) |
+| `AWS_LOCAL_S3` | `/files/<filepath>` | Local mode only: the URL files are served from, e.g. `http://localhost:8000/files/<filepath>` |
+| `LOCAL_UPLOAD_DIR` | `uploads` | Local mode only: folder the files are written to |
+| `LOCAL_URL_EXPIRE_MINUTES` | `15` | Local mode only: how long a `getsaskey` link works |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | none | Default admin created on startup (see [Roles and the default admin](#roles-and-the-default-admin)) |
 | `LOG_LEVEL`    | `INFO`                       | Logging level               |
 
@@ -86,6 +90,43 @@ only get a URL for their own uploads; support and admin users can get one for
 any file. Keep the bucket private (Block Public Access on). The bucket must
 already exist; `Infra/Provision` creates it. For connecting locally and on
 EC2 see `Infra/Provision/CONNECTING.md`.
+
+### Keeping files on the server
+
+Set `USE_AWS_S3_AND_SSMs=false` to run without AWS, for example on a laptop.
+Nothing then talks to S3 or Parameter Store, and the AWS settings below are
+ignored. The API stays the same:
+
+- `POST /api/files/postfile` saves the file in `LOCAL_UPLOAD_DIR` as
+  `<userId>/<uuid>.<ext>` and returns `data.url`, built from `AWS_LOCAL_S3`
+  (for example `http://localhost:8000/files/1/ab12….png`).
+- `POST /api/files/getsaskey` returns `data.sasUrl`: that URL plus
+  `?expires=…&sig=…`. Open it in a browser or use it as an image `src`. It
+  works for `LOCAL_URL_EXPIRE_MINUTES`, then stops.
+- `GET /files/<filepath>` (no `/api` prefix, no `skey` header) is what serves
+  the file. The signature in the link is the permission check. A link with no
+  signature, a wrong one or an expired one gets `403`; a path that tries to
+  leave the upload folder gets `404`.
+
+The same access rules apply as with S3: you can get a link for your own files,
+files on a ticket you created or are assigned to, and (support and admin) any
+file. Ticket attachments work the same way.
+
+Things to know:
+
+- `AWS_LOCAL_S3` must end with `<filepath>` and its path must be `/files/`
+  (`http://localhost:8000/files/<filepath>` is the usual value); the host and
+  port are up to you. Behind a proxy, put the public address there. A wrong
+  value stops the backend from starting, so it is noticed straight away.
+- `USE_AWS_S3_AND_SSMs` must be `true` or `false`. Anything else stops the
+  backend rather than guessing which storage to use.
+- Files on disk exist only on that one server. Run a single instance, back up
+  `LOCAL_UPLOAD_DIR`, and use S3 for anything shared or production. The
+  `uploads/` folder is git-ignored.
+- Links are signed with a key derived from `JWT_SECRET`, so changing the
+  secret invalidates links that were already handed out.
+- Switching between modes does not move files. URLs stored on tickets from the
+  other mode will not resolve.
 
 ### Settings
 
