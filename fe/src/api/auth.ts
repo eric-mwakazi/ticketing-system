@@ -31,3 +31,16 @@ export async function login(email: string, password: string): Promise<string> {
 export function logout(token: string): Promise<void> {
   return request<void>("/api/auth/logout", { method: "POST", token });
 }
+
+export interface Me {
+  id: number;
+  name: string;
+  email: string;
+  /** "customer", "support", "admin", or a custom role. */
+  role: string;
+}
+
+/** Who the token belongs to. */
+export function fetchMe(token: string): Promise<Me> {
+  return request<Me>("/api/auth/me", { token });
+}

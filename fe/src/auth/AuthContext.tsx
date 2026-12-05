@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { fetchMe, type Me } from "../api/auth";
 import { setUnauthorizedHandler } from "../api/client";
 
 /**
@@ -17,6 +18,9 @@ export const TOKEN_STORAGE_KEY = "idToken";
 
 interface AuthState {
   token: string | null;
+  /** Who is logged in. null until the server has told us. */
+  me: Me | null;
+  isAdmin: boolean;
   signIn: (token: string) => void;
   signOut: () => void;
 }
@@ -33,6 +37,11 @@ function readStoredToken(): string | null {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(readStoredToken);
+  // Remember which token the profile belongs to, so a new login never shows
+  // the previous person's details.
+  const [profile, setProfile] = useState<{ token: string; me: Me } | null>(
+    null,
+  );
 
   const signIn = useCallback((value: string) => {
     try {
@@ -59,9 +68,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setUnauthorizedHandler(null);
   }, [signOut]);
 
+  // Ask the server who we are (name and role) once we have a token.
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    fetchMe(token)
+      .then((me) => {
+        if (!cancelled) setProfile({ token, me });
+      })
+      .catch(() => {
+        // The app still works without it; admin pages just stay hidden.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  const me = profile && profile.token === token ? profile.me : null;
+
   const value = useMemo(
-    () => ({ token, signIn, signOut }),
-    [token, signIn, signOut],
+    () => ({ token, me, isAdmin: me?.role === "admin", signIn, signOut }),
+    [token, me, signIn, signOut],
   );
   return <AuthContext value={value}>{children}</AuthContext>;
 }

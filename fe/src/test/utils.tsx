@@ -43,10 +43,38 @@ export function emptyTicketList(): Response {
   });
 }
 
+/**
+ * Requests the app makes on its own once someone is logged in. They get a
+ * fixed answer, so a test's queued responses go to the calls it cares about.
+ */
+function backgroundResponse(url: string): Response | null {
+  if (url.endsWith("/api/auth/me")) {
+    return apiResponse(200, "current user", {
+      id: 1,
+      name: "Test",
+      email: "user@example.com",
+      role: "customer",
+    });
+  }
+  if (url.endsWith("/api/notifications/unread-count")) {
+    return apiResponse(200, "unread count", { unread: 0 });
+  }
+  return null;
+}
+
+/** The calls made to one address, in order, as [url, init]. */
+export function callsTo(fetchMock: Mock, url: string): [string, RequestInit][] {
+  return (fetchMock.mock.calls as [string, RequestInit][]).filter(
+    ([called]) => called === url,
+  );
+}
+
 /** Replaces fetch with a mock that returns the given responses in order. */
 export function mockFetch(...responses: (Response | Error)[]): Mock {
   const queue = [...responses];
-  const fetchMock = vi.fn(async () => {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const background = backgroundResponse(String(input));
+    if (background) return background;
     const next = queue.shift();
     if (next === undefined) throw new Error("Unexpected extra fetch call");
     if (next instanceof Error) throw next;

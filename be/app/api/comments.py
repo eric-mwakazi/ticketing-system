@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 import app.api.utils as utils
+from app import notifications
 from app.api.deps import CurrentUser, DbSession
 from app.api.tickets import get_visible_ticket, is_admin
 from app.models import Ticket, TicketComment, TicketStatus
@@ -62,6 +63,8 @@ def add_comment(
         ticket_id=ticket.id, author_id=user.id, body=body.body
     )
     db.add(comment)
+    db.flush()
+    notifications.comment_added(db, ticket, user, body.body)
     db.commit()
     logger.info("Comment added: id=%s ticket=%s", comment.id, ticket.id)
     return utils.resp(
