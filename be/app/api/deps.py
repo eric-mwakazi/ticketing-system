@@ -6,7 +6,7 @@ from fastapi.security import APIKeyHeader
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import RevokedToken, User
+from app.models import RevokedToken, User, UserRole
 from app.security import decode_token
 
 skey_header = APIKeyHeader(
@@ -46,3 +46,12 @@ def get_current_user(claims: Claims, db: DbSession) -> User:
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def require_admin(user: CurrentUser) -> User:
+    if user.role != UserRole.ADMIN:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Admin access required")
+    return user
+
+
+AdminUser = Annotated[User, Depends(require_admin)]

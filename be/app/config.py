@@ -23,6 +23,12 @@ class Settings:
     jwt_secret: str = _required("JWT_SECRET")
     jwt_expire_minutes: int = int(os.getenv("JWT_EXPIRE_MINUTES", "60"))
 
+    # Default admin, created on startup when no user has this email. There is
+    # deliberately no default password: if these are not set, none is created.
+    admin_email: str = os.getenv("ADMIN_EMAIL", "")
+    admin_password: str = os.getenv("ADMIN_PASSWORD", "")
+    admin_name: str = os.getenv("ADMIN_NAME", "Administrator")
+
     max_upload_mb: int = int(os.getenv("MAX_UPLOAD_MB", "100"))
 
 

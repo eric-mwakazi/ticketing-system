@@ -31,7 +31,7 @@ def signup(body: SignupRequest, db: DbSession) -> dict[str, Any]:
         name=body.name,
         email=email,
         password_hash=hash_password(body.password),
-        role=UserRole.CUSTOMER,  # support/admin roles are never self-assigned
+        role=UserRole.CUSTOMER.value,  # other roles are never self-assigned
     )
     db.add(user)
     try:

@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, Enum, String, func
+from sqlalchemy import JSON, Boolean, DateTime, String, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -22,13 +22,17 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(100))
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
-    role: Mapped[UserRole] = mapped_column(
-        Enum(UserRole, native_enum=False, length=20),
-        default=UserRole.CUSTOMER,
-        index=True,
+    # Name of a row in the roles table (lowercase), e.g. "customer".
+    role: Mapped[str] = mapped_column(
+        String(20), default=UserRole.CUSTOMER.value, index=True
     )
     # Only meaningful for support users; used when picking an assignee.
     is_available: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Ids of the teams this user belongs to (at most 4). Kept as a JSON list;
+    # team ids are never reused because teams are deactivated, not deleted.
+    teams: Mapped[list[int]] = mapped_column(
+        JSON, default=list, server_default=text("'[]'")
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

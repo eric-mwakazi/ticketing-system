@@ -89,9 +89,11 @@ def get_sas_key(user: CurrentUser, body: SasRequest) -> dict[str, Any]:
         if key is None:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid file URL")
 
-        # Customers may only open their own uploads; staff can open any.
+        # Only support and admin can open other people's uploads. Everyone
+        # else, including any custom role, can open only their own.
         owner = key.split("/", 1)[0]
-        if user.role == UserRole.CUSTOMER and owner != str(user.id):
+        staff = {UserRole.SUPPORT.value, UserRole.ADMIN.value}
+        if user.role not in staff and owner != str(user.id):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Access denied")
 
         sas_url, expires_at = storage.create_presigned_url(key)

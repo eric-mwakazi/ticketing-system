@@ -31,6 +31,7 @@ Settings are read from `.env` (loaded with `python-dotenv`) via `os.getenv`.
 | `AWS_REGION` | none | Region used to reach Parameter Store |
 | `SSM_PARAMETER_PREFIX` | none | e.g. `/ticketing/`; enables Parameter Store lookups |
 | `MAX_UPLOAD_MB` | `100` | Max upload size |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | none | Default admin created on startup (see [Roles and the default admin](#roles-and-the-default-admin)) |
 | `LOG_LEVEL`    | `INFO`                       | Logging level               |
 
 To use PostgreSQL instead, set:
@@ -107,10 +108,117 @@ parameters. If a required setting is missing everywhere, the file endpoints
 return 503 naming it. The server keeps running. Settings are cached in memory
 once loaded, so restart the server after changing them.
 
+## Teams
+
+Users belong to teams (at most 4 each). The `teams` column on `users` holds
+the list of team ids. The `teams` table starts with four teams: `frontend`,
+`backend`, `marketing` and `finance`, all `active`. They are only seeded while
+the table is empty, so teams you rename or add are never overwritten.
+
+Every endpoint needs the `skey` header. Managing teams and memberships is
+**admin only**; any logged-in user can list teams, and a user can view their
+own teams.
+
+| Endpoint | Who | Description |
+| -------- | --- | ----------- |
+| `GET /api/teams?status=active` | any user | List teams. `status` (`active` or `inactive`) is optional. |
+| `POST /api/teams` | admin | Add a team. Body `{"name": "legal", "description": "..."}`. Names are trimmed, lowercased and unique. |
+| `PATCH /api/teams/{team_id}` | admin | Update `name`, `description` and/or `status`. Only the fields sent change. Use `"status": "active"` to bring a team back. |
+| `DELETE /api/teams/{team_id}` | admin | Remove a team. It is set to `inactive`, not deleted. |
+| `POST /api/users/{user_id}/teams` | admin | Assign teams. Body `{"team_ids": [1, 2]}`. |
+| `DELETE /api/users/{user_id}/teams/{team_id}` | admin | Remove one team from a user. |
+| `GET /api/users/{user_id}/teams` | admin or that user | A user's teams, with each team's status. |
+
+Rules:
+
+- Only `active` teams can be assigned. A team that becomes inactive stays on
+  the users who already have it (shown with `"status": "inactive"`) until an
+  admin removes it from them. It still counts towards their 4-team limit.
+- Assigning a team a user already has is ignored. If the request would take a
+  user above 4 teams, nothing is assigned and the response is `409`.
+- Unknown users or teams return `404`.
+
+Signing up always creates a `customer`; admins are made with the role
+endpoints below.
+
+## Roles and the default admin
+
+A user's role is the **name** of a row in the `roles` table. Three built-in
+roles always exist: `customer` (the default for signups), `support` and
+`admin`. Admins can add more roles and update them. Only an admin can manage
+roles, change a user's role or list users.
+
+| Endpoint | Who | Description |
+| -------- | --- | ----------- |
+| `GET /api/roles?status=active` | admin | Roles with `id`, `name`, `description`, `is_system` and `status`. Only **active** roles are listed by default; use `status=inactive` or `status=all` to see the others. Use it to fill a role picker. |
+| `POST /api/roles` | admin | Add a role. Body `{"name": "reviewer", "description": "..."}`. |
+| `PATCH /api/roles/{role_id}` | admin | Update `name`, `description` and/or `status` (`active` or `inactive`). Only the fields sent change. Use `"status": "active"` to bring a role back. |
+| `PATCH /api/users/{user_id}/role` | admin | Set a user's role. Body `{"role": "reviewer"}`. Only active roles can be assigned. |
+| `POST /api/users/getuserbyemail` | admin | Find one user by email. Body `{"email": "ann@example.com"}`. Returns the same fields as the user list, or `404`. |
+| `GET /api/users?role=support&limit=50&offset=0` | admin | List users, oldest first, with id, name, email, role, `is_available`, teams and `created_at`. `role` is optional; `limit` is 1 to 200 (default 50). The response has `total`, `limit`, `offset` and `users`. Passwords are never returned. |
+
+Every request that changes data sends it as a **JSON body**.
+
+Role rules:
+
+- **Names** are trimmed and lowercased, 2 to 20 characters, start with a
+  letter, and use only letters, numbers, `-` and `_`. They must be unique, so
+  nobody can add a second `admin`.
+- **Built-in roles** (`is_system: true`) cannot be renamed, because the code
+  gives them special permissions. Their description can be changed.
+- **Roles you add** are labels. They have the same access as a `customer`:
+  no admin actions, and they can only open their own attachments. Only
+  `support` and `admin` can open other people's attachments. Giving a custom
+  role real permissions needs a code change.
+- **Renaming** a role you added updates every user that has it.
+- **Status:** new roles are `active`. Only active roles are listed by
+  default and can be assigned (`409` otherwise). Deactivating a role does
+  not change users who already have it: they keep it, and it still shows
+  in their profile and in `GET /api/users`, until an admin moves them to
+  another role. The built-in roles are always active and cannot be
+  deactivated (`409`).
+- There is no endpoint to delete a role.
+
+User role rules:
+
+- The change applies immediately. The user does not need to log in again,
+  because the role is read from the database on every request.
+- An admin cannot change their **own** role (`409`). Another admin has to do
+  it, so the system can never be left without an admin.
+- Role names are matched ignoring case. An unknown role returns `422`; an
+  unknown user returns `404`.
+
+### Default admin
+
+On startup, if no user has the email in `ADMIN_EMAIL`, an admin is created
+from these settings:
+
+| Variable | Description |
+| -------- | ----------- |
+| `ADMIN_EMAIL` | Login email of the default admin |
+| `ADMIN_PASSWORD` | Its password, 8 to 72 characters. There is no built-in default |
+| `ADMIN_NAME` | Display name, default `Administrator` |
+
+Log in with `POST /api/auth/login` and use the `idToken` in the `skey` header.
+If these are not set, no admin is created and the log shows a warning (until
+some admin exists).
+
+- An existing user with that email is never promoted or changed, and a
+  restart never resets the password. Change it by editing the user, not the
+  setting.
+- Keep `ADMIN_PASSWORD` out of git. Use a strong value, and in production set
+  it from your secrets store rather than a committed file. Once real admins
+  exist you can blank both settings.
+- To make an admin without the settings (for example on an old database), run
+  an `UPDATE users SET role = 'admin' WHERE email = '...'` in your database.
+  Roles are stored as their lowercase names: `customer`, `support`, `admin`.
+
 ## Database schema
 
-Tables are created automatically on every start if they don't exist.
-Existing tables are not altered.
+Tables are created automatically on every start if they don't exist. If a
+column was added to an existing table (for example `users.teams`), it is added
+on startup too. Anything else (renames, type changes, drops) needs a
+migration tool such as Alembic.
 
 ### Relations
 
@@ -120,15 +228,35 @@ erDiagram
     USERS |o--o{ TICKETS : "is assigned (assigned_to_id)"
     TICKETS ||--o{ TICKET_STATUS_HISTORY : "has"
     USERS ||--o{ TICKET_STATUS_HISTORY : "changed_by_id"
+    USERS }o..o{ TEAMS : "teams (list of team ids, max 4)"
+    USERS }o..|| ROLES : "role (by name)"
 
     USERS {
         int id PK
         string name
         string email UK
         string password_hash
-        string role "customer | support | admin"
+        string role "name of a role, e.g. customer"
         bool is_available
+        json teams "list of team ids, max 4"
         datetime created_at
+    }
+    ROLES {
+        int id PK
+        string name UK "max 20 chars"
+        string description "nullable"
+        bool is_system "customer, support, admin"
+        string status "active | inactive"
+        datetime created_at
+        datetime updated_at
+    }
+    TEAMS {
+        int id PK
+        string name UK
+        string description "nullable"
+        string status "active | inactive"
+        datetime created_at
+        datetime updated_at
     }
     TICKETS {
         int id PK
