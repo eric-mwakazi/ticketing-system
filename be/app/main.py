@@ -5,7 +5,16 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app import models  # noqa: F401  (registers tables with Base)
-from app.api import auth, files, health, roles, teams, users
+from app.api import (
+    auth,
+    comments,
+    files,
+    health,
+    roles,
+    teams,
+    tickets,
+    users,
+)
 from app.api.errors import register_exception_handlers
 from app.database import (
     Base,
@@ -48,3 +57,5 @@ app.include_router(files.router, prefix="/api")
 app.include_router(roles.router, prefix="/api")
 app.include_router(teams.router, prefix="/api")
 app.include_router(users.router, prefix="/api")
+app.include_router(tickets.router, prefix="/api")
+app.include_router(comments.router, prefix="/api")

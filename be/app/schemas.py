@@ -8,7 +8,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.models.enums import RoleStatus, TeamStatus
+from app.models.enums import RoleStatus, TeamStatus, TicketStatus
 from app.models.role import ROLE_NAME_MAX_LENGTH
 
 MAX_TEAMS_PER_USER = 4
@@ -128,3 +128,99 @@ class AssignTeamsRequest(BaseModel):
     @classmethod
     def _unique(cls, value: list[int]) -> list[int]:
         return list(dict.fromkeys(value))  # drop duplicates, keep order
+
+
+MAX_ATTACHMENTS_PER_TICKET = 10
+
+
+def _not_blank(value: str) -> str:
+    value = value.strip()
+    if not value:
+        raise ValueError("must not be blank")
+    return value
+
+
+def _clean_urls(value: list[str]) -> list[str]:
+    cleaned = [_not_blank(url) for url in value]
+    if any(len(url) > 1024 for url in cleaned):
+        raise ValueError("attachment URL is too long")
+    return list(dict.fromkeys(cleaned))  # drop duplicates, keep order
+
+
+class TicketCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    description: str = Field(min_length=1, max_length=10000)
+    # Object URLs returned by POST /api/files/postfile.
+    attachments: list[str] = Field(
+        default_factory=list, max_length=MAX_ATTACHMENTS_PER_TICKET
+    )
+
+    _text = field_validator("title", "description")(_not_blank)
+
+    _urls = field_validator("attachments")(_clean_urls)
+
+
+class TicketUpdate(BaseModel):
+    """Only the fields that are sent are changed.
+
+    `attachments` replaces the whole list. `team_id` and `assigned_to_id`
+    must be sent together.
+    """
+
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(
+        default=None, min_length=1, max_length=10000
+    )
+    attachments: list[str] | None = Field(
+        default=None, max_length=MAX_ATTACHMENTS_PER_TICKET
+    )
+    team_id: int | None = None
+    assigned_to_id: int | None = None
+
+    @field_validator("title", "description")
+    @classmethod
+    def _text(cls, value: str | None) -> str | None:
+        return None if value is None else _not_blank(value)
+
+    @field_validator("attachments")
+    @classmethod
+    def _urls(cls, value: list[str] | None) -> list[str] | None:
+        return None if value is None else _clean_urls(value)
+
+    @model_validator(mode="after")
+    def _check_fields(self) -> "TicketUpdate":
+        sent = self.model_fields_set
+        if not sent:
+            raise ValueError(
+                "send at least one of: title, description, attachments, "
+                "team_id and assigned_to_id"
+            )
+        for name in sent:
+            if getattr(self, name) is None:
+                raise ValueError(f"{name} cannot be null")
+        if ("team_id" in sent) != ("assigned_to_id" in sent):
+            raise ValueError("team_id and assigned_to_id must be sent together")
+        return self
+
+
+class AssignTicketRequest(BaseModel):
+    team_id: int
+    assigned_to_id: int
+
+
+class TicketStatusRequest(BaseModel):
+    status: TicketStatus
+
+    @field_validator("status", mode="before")
+    @classmethod
+    def _friendly(cls, value: object) -> object:
+        # Accept "In Progress" and "in-progress" as well as "in_progress".
+        if isinstance(value, str):
+            return value.strip().lower().replace(" ", "_").replace("-", "_")
+        return value
+
+
+class CommentRequest(BaseModel):
+    body: str = Field(min_length=1, max_length=5000)
+
+    _text = field_validator("body")(_not_blank)

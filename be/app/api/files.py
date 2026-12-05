@@ -10,12 +10,13 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
+from sqlalchemy import or_, select
 
 import app.api.utils as utils
 from app import storage
-from app.api.deps import CurrentUser
+from app.api.deps import CurrentUser, DbSession
 from app.config import settings
-from app.models import UserRole
+from app.models import Ticket, TicketAttachment, User, UserRole
 
 logger = logging.getLogger(__name__)
 
@@ -76,12 +77,31 @@ def post_file(
     )
 
 
+def _on_my_ticket(db: DbSession, user: User, url: str) -> bool:
+    """Is this file attached to a ticket the user created or is assigned?"""
+    found = db.scalar(
+        select(TicketAttachment.id)
+        .join(Ticket, Ticket.id == TicketAttachment.ticket_id)
+        .where(
+            TicketAttachment.url == url.split("?", 1)[0],
+            or_(
+                Ticket.created_by_id == user.id,
+                Ticket.assigned_to_id == user.id,
+            ),
+        )
+        .limit(1)
+    )
+    return found is not None
+
+
 class SasRequest(BaseModel):
     url: str = Field(description="Object URL returned by upload")
 
 
 @router.post("/getsaskey")
-def get_sas_key(user: CurrentUser, body: SasRequest) -> dict[str, Any]:
+def get_sas_key(
+    user: CurrentUser, body: SasRequest, db: DbSession
+) -> dict[str, Any]:
     """Return a short-lived read-only URL (presigned) for an uploaded file."""
     url = body.url
     try:
@@ -89,11 +109,16 @@ def get_sas_key(user: CurrentUser, body: SasRequest) -> dict[str, Any]:
         if key is None:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid file URL")
 
-        # Only support and admin can open other people's uploads. Everyone
-        # else, including any custom role, can open only their own.
+        # Allowed: your own uploads, anything for support and admin, and
+        # files attached to a ticket you created or are assigned to.
+        # Any other role, including custom ones, gets nothing else.
         owner = key.split("/", 1)[0]
         staff = {UserRole.SUPPORT.value, UserRole.ADMIN.value}
-        if user.role not in staff and owner != str(user.id):
+        if (
+            user.role not in staff
+            and owner != str(user.id)
+            and not _on_my_ticket(db, user, url)
+        ):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Access denied")
 
         sas_url, expires_at = storage.create_presigned_url(key)

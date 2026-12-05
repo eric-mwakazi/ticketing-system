@@ -5,6 +5,7 @@ an isolated SQLite database and never touch real AWS.
 
 import os
 import tempfile
+from dataclasses import dataclass
 
 _tmp_dir = tempfile.mkdtemp(prefix="ticketing-tests-")
 os.environ["DATABASE_URL"] = f"sqlite:///{_tmp_dir}/test.db"
@@ -32,6 +33,7 @@ from app import storage  # noqa: E402
 from app.database import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import User, UserRole  # noqa: E402
+from tests.helpers import assign_ticket, create_ticket  # noqa: E402
 
 BUCKET = "test-bucket"
 REGION = "eu-west-1"
@@ -128,3 +130,67 @@ def user_id_of(email: str) -> int:
         user = db.scalar(select(User).where(User.email == email))
         assert user is not None
         return user.id
+
+
+@dataclass
+class Desk:
+    """A ready-made cast for ticket tests.
+
+    creator: a customer who files tickets. assignee: a support user in the
+    backend team. other: a customer with no part in the ticket. admin: an
+    admin. `ticket()` files a pending ticket as the creator; `assigned()`
+    files one and has the admin assign it to the assignee (status todo).
+    """
+
+    client: TestClient
+    creator: dict[str, str]
+    creator_id: int
+    assignee: dict[str, str]
+    assignee_id: int
+    other: dict[str, str]
+    other_id: int
+    admin: dict[str, str]
+    admin_id: int
+    team_id: int
+
+    def ticket(self, **extra: Any) -> int:
+        res = create_ticket(self.client, self.creator, **extra)
+        assert res.status_code == 201, res.text
+        return int(res.json()["data"]["id"])
+
+    def assigned(self, **extra: Any) -> int:
+        ticket_id = self.ticket(**extra)
+        res = assign_ticket(
+            self.client, self.admin, ticket_id, self.team_id, self.assignee_id
+        )
+        assert res.status_code == 200, res.text
+        return ticket_id
+
+
+@pytest.fixture
+def desk(client: TestClient) -> Desk:
+    creator = register(client, "creator@example.com")
+    assignee = register(client, "assignee@example.com", UserRole.SUPPORT)
+    other = register(client, "other@example.com")
+    admin = register(client, "admin@example.com", UserRole.ADMIN)
+    teams = client.get("/api/teams", headers=admin).json()["data"]
+    backend = next(t["id"] for t in teams if t["name"] == "backend")
+    assignee_id = user_id_of("assignee@example.com")
+    joined = client.post(
+        f"/api/users/{assignee_id}/teams",
+        json={"team_ids": [backend]},
+        headers=admin,
+    )
+    assert joined.status_code == 200
+    return Desk(
+        client=client,
+        creator=creator,
+        creator_id=user_id_of("creator@example.com"),
+        assignee=assignee,
+        assignee_id=assignee_id,
+        other=other,
+        other_id=user_id_of("other@example.com"),
+        admin=admin,
+        admin_id=user_id_of("admin@example.com"),
+        team_id=int(backend),
+    )
