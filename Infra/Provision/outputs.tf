@@ -15,7 +15,7 @@ output "instance_public_ip" {
 
 output "ssh_command" {
   description = "SSH connection command"
-  value       = "ssh -i ~/.ssh/ticketing-dev.pem ubuntu@${aws_eip.web.public_ip}"
+  value       = "ssh -i ${trimsuffix(var.ssh_key_path, ".pub")} ubuntu@${aws_eip.web.public_ip}"
 }
 
 output "bucket_name" {

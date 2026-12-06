@@ -12,9 +12,14 @@ variable "instance_type" {
 }
 
 variable "ssh_key_path" {
-  description = "Path to the SSH private key"
+  description = "Path to an existing SSH PUBLIC key (.pub). Terraform registers it with AWS as the key pair; it never creates a key and never reads the private key."
   type        = string
-  default     = "~/.ssh/ticketing-dev.pem"
+  default     = "~/.ssh/ticketing-dev.pub"
+
+  validation {
+    condition     = fileexists(pathexpand(var.ssh_key_path))
+    error_message = "No SSH public key found at ssh_key_path. Create a key pair (ssh-keygen -t rsa -b 4096 -f <path>) and point ssh_key_path at the .pub file."
+  }
 }
 
 variable "key_pair_name" {
