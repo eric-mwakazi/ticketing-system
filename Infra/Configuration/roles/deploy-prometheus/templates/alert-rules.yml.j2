@@ -1,0 +1,85 @@
+groups:
+  - name: vm-resources
+    rules:
+      - alert: HighCpuUsage
+        expr: 100 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100 > {{ alert_cpu_warning_percent }}
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU usage above {{ alert_cpu_warning_percent }}%"
+          description: "VM CPU usage is {% raw %}{{ printf \"%.1f\" $value }}{% endraw %}% for 5 minutes."
+
+      - alert: CriticalCpuUsage
+        expr: 100 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100 > {{ alert_cpu_critical_percent }}
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "CPU usage above {{ alert_cpu_critical_percent }}%"
+          description: "VM CPU usage is {% raw %}{{ printf \"%.1f\" $value }}{% endraw %}% for 5 minutes."
+
+      - alert: HighMemoryUsage
+        expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 > {{ alert_memory_warning_percent }}
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Memory usage above {{ alert_memory_warning_percent }}%"
+          description: "VM memory usage is {% raw %}{{ printf \"%.1f\" $value }}{% endraw %}%."
+
+      - alert: CriticalMemoryUsage
+        expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 > {{ alert_memory_critical_percent }}
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Memory usage above {{ alert_memory_critical_percent }}%"
+          description: "VM memory usage is {% raw %}{{ printf \"%.1f\" $value }}{% endraw %}%."
+
+      - alert: HighDiskUsage
+        expr: (1 - node_filesystem_avail_bytes{mountpoint="/",fstype!="rootfs"} / node_filesystem_size_bytes{mountpoint="/",fstype!="rootfs"}) * 100 > {{ alert_disk_warning_percent }}
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Disk usage above {{ alert_disk_warning_percent }}%"
+          description: "Root filesystem is {% raw %}{{ printf \"%.1f\" $value }}{% endraw %}% full."
+
+      - alert: CriticalDiskUsage
+        expr: (1 - node_filesystem_avail_bytes{mountpoint="/",fstype!="rootfs"} / node_filesystem_size_bytes{mountpoint="/",fstype!="rootfs"}) * 100 > {{ alert_disk_critical_percent }}
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Disk usage above {{ alert_disk_critical_percent }}%"
+          description: "Root filesystem is {% raw %}{{ printf \"%.1f\" $value }}{% endraw %}% full."
+
+      - alert: DiskWillFillIn24h
+        expr: predict_linear(node_filesystem_avail_bytes{mountpoint="/",fstype!="rootfs"}[6h], 24 * 3600) < 0
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Root filesystem predicted to fill within 24 hours"
+          description: "Based on the last 6 hours of growth."
+
+  - name: availability-and-traffic
+    rules:
+      - alert: MonitoringTargetDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Scrape target down"
+          description: "{% raw %}{{ $labels.job }}{% endraw %} has not responded to scrapes for 2 minutes. For the nginx job this usually means nginx itself is down."
+
+      - alert: HighRequestRate
+        expr: rate(nginx_http_requests_total[5m]) > {{ alert_request_rate_per_second }}
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Request rate above {{ alert_request_rate_per_second }} req/s"
+          description: "nginx is serving {% raw %}{{ printf \"%.1f\" $value }}{% endraw %} requests per second."

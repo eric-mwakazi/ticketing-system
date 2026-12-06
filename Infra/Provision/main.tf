@@ -110,6 +110,13 @@ resource "aws_instance" "web" {
     Name        = "ticketing-web-server"
     Environment = var.environment
   }
+
+  # The subnet gives the instance a public IP at launch, so AWS reports true
+  # while this file says false. Without this, Terraform wants to replace the
+  # instance (and lose its disk). The Elastic IP below is the address used.
+  lifecycle {
+    ignore_changes = [associate_public_ip_address]
+  }
 }
 
 

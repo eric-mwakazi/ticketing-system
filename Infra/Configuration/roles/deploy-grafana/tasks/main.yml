@@ -21,6 +21,8 @@
     - "{{ grafana_dir }}"
     - "{{ grafana_dir }}/provisioning"
     - "{{ grafana_dir }}/provisioning/datasources"
+    - "{{ grafana_dir }}/provisioning/dashboards"
+    - "{{ grafana_dir }}/dashboards"
   become: yes
 
 - name: Create Grafana data directory with correct ownership and permissions
@@ -50,6 +52,29 @@
   become: yes
   register: grafana_datasource
 
+- name: Provision Prometheus and Alertmanager datasources
+  template:
+    src: prometheus-datasource.yml.j2
+    dest: "{{ grafana_dir }}/provisioning/datasources/prometheus.yml"
+    mode: "0644"
+  become: yes
+  register: grafana_prometheus_datasource
+
+- name: Provision dashboard provider
+  copy:
+    src: dashboards.yml
+    dest: "{{ grafana_dir }}/provisioning/dashboards/dashboards.yml"
+    mode: "0644"
+  become: yes
+  register: grafana_dashboard_provider
+
+- name: Copy VM overview dashboard
+  copy:
+    src: vm-overview.json
+    dest: "{{ grafana_dir }}/dashboards/vm-overview.json"
+    mode: "0644"
+  become: yes
+
 - name: Copy Grafana docker-compose file
   template:
     src: docker-compose.yml.j2
@@ -68,7 +93,7 @@
   command: docker compose up -d --force-recreate
   args:
     chdir: "{{ grafana_dir }}"
-  when: (grafana_env.changed or grafana_datasource.changed) and not grafana_compose.changed
+  when: (grafana_env.changed or grafana_datasource.changed or grafana_prometheus_datasource.changed or grafana_dashboard_provider.changed) and not grafana_compose.changed
   become: yes
 
 - name: Wait for Grafana to be healthy

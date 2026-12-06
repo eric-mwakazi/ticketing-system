@@ -62,7 +62,7 @@ variable "force_destroy" {
   description = "Allow terraform destroy to delete the bucket even if it contains files."
   type        = bool
   # Set to true to allow deletion of non-empty S3 buckets during terraform destroy.
-  default     = true
+  default = true
 }
 
 variable "presign_expire_minutes" {
@@ -110,4 +110,39 @@ variable "access_log_retention_days" {
   description = "Delete S3 access logs after this many days."
   type        = number
   default     = 90
+}
+
+variable "enable_vm_schedule" {
+  description = "Stop the VM every evening and start it every morning (saves cost). Turn off to keep it running all the time."
+  type        = bool
+  default     = true
+}
+
+variable "vm_schedule_timezone" {
+  description = "IANA timezone the stop and start times are written in. East Africa Time is Africa/Nairobi (UTC+3, no daylight saving)."
+  type        = string
+  default     = "Africa/Nairobi"
+}
+
+variable "vm_stop_cron" {
+  description = "When to stop the VM, as an EventBridge cron expression in vm_schedule_timezone. Default: every day at 17:00."
+  type        = string
+  default     = "cron(0 17 * * ? *)"
+}
+
+variable "vm_start_cron" {
+  description = "When to start the VM, as an EventBridge cron expression in vm_schedule_timezone. Default: every day at 09:00. For weekdays only use cron(0 9 ? * MON-FRI *)."
+  type        = string
+  default     = "cron(0 9 * * ? *)"
+}
+
+variable "vm_notification_email" {
+  description = "Email address told when the VM starts stopping or is running again. Empty turns notifications off. AWS sends a confirmation email that must be accepted once."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.vm_notification_email == "" || can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", var.vm_notification_email))
+    error_message = "vm_notification_email must be an email address or empty."
+  }
 }

@@ -1,0 +1,63 @@
+services:
+  prometheus:
+    image: {{ prometheus_image }}
+    container_name: {{ prometheus_container_name }}
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time={{ prometheus_retention }}
+    ports:
+      - "{{ prometheus_bind_address }}:{{ prometheus_http_port }}:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./rules:/etc/prometheus/rules:ro
+      - ./data:/prometheus
+    networks:
+      - {{ monitoring_network }}
+
+  node-exporter:
+    image: {{ node_exporter_image }}
+    container_name: {{ node_exporter_container_name }}
+    restart: unless-stopped
+    # Host PID namespace and root mount give real VM CPU, memory and disk figures
+    pid: host
+    command:
+      - --path.rootfs=/host
+      - --collector.filesystem.mount-points-exclude=^/(sys|proc|dev|run|var/lib/docker/.+)($$|/)
+    volumes:
+      - /:/host:ro,rslave
+    networks:
+      - {{ monitoring_network }}
+
+  nginx-exporter:
+    image: {{ nginx_exporter_image }}
+    container_name: {{ nginx_exporter_container_name }}
+    restart: unless-stopped
+    command:
+      - --nginx.scrape-uri={{ nginx_status_url }}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - {{ monitoring_network }}
+
+  alertmanager:
+    image: {{ alertmanager_image }}
+    container_name: {{ alertmanager_container_name }}
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "{{ alertmanager_bind_address }}:{{ alertmanager_http_port }}:9093"
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./alertmanager-data:/alertmanager
+    networks:
+      - {{ monitoring_network }}
+
+networks:
+  {{ monitoring_network }}:
+    external: true

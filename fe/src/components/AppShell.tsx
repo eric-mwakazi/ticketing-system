@@ -91,6 +91,11 @@ export function AppShell() {
                 Roles
               </NavLink>
             )}
+            {isAdmin && (
+              <NavLink to="/admin/alerts" className="shell__link">
+                Alerts
+              </NavLink>
+            )}
           </nav>
 
           <div className="shell__actions">

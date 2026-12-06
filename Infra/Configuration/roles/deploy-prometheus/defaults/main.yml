@@ -1,0 +1,42 @@
+---
+prometheus_dir: "{{ WORK_DIR | default('/opt/ticketing-system') }}/prometheus"
+prometheus_image: "prom/prometheus:v2.55.1"
+prometheus_container_name: "prometheus"
+# Localhost only. Grafana reaches it by container name over the monitoring network.
+prometheus_bind_address: "127.0.0.1"
+prometheus_http_port: 9090
+prometheus_retention: "15d"
+# Prometheus runs as nobody (65534) inside the container
+prometheus_uid: 65534
+prometheus_gid: 65534
+
+node_exporter_image: "prom/node-exporter:v1.8.2"
+node_exporter_container_name: "node-exporter"
+
+# Reads nginx stub_status (/nginx_status on the host nginx) and exposes request counts
+nginx_exporter_image: "nginx/nginx-prometheus-exporter:1.4.0"
+nginx_exporter_container_name: "nginx-exporter"
+nginx_status_url: "http://host.docker.internal/nginx_status"
+
+alertmanager_image: "prom/alertmanager:v0.27.0"
+alertmanager_container_name: "alertmanager"
+alertmanager_bind_address: "127.0.0.1"
+alertmanager_http_port: 9093
+# Alertmanager posts alerts to the backend, which shows them to admins in the Alerts page.
+# The backend is published on host port 8000; host.docker.internal reaches it from the container.
+# Create the key in the app (Alerts > API keys), then set ALERT_WEBHOOK_API_KEY in vars/secrets.yml.
+# Keys expire, so set a new one and re-run the playbook before the old one runs out.
+# Override ALERT_WEBHOOK_URL in vars/secrets.yml to send alerts elsewhere.
+alert_webhook_url: "{{ ALERT_WEBHOOK_URL | default('http://host.docker.internal:8000/api/alerts/webhook') }}"
+
+# Alert thresholds
+alert_cpu_warning_percent: 85
+alert_cpu_critical_percent: 95
+alert_memory_warning_percent: 85
+alert_memory_critical_percent: 95
+alert_disk_warning_percent: 80
+alert_disk_critical_percent: 90
+alert_request_rate_per_second: 50
+
+# Shared docker network with Grafana
+monitoring_network: "monitoring"

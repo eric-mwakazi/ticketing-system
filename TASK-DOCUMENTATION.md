@@ -178,3 +178,100 @@ Terraform manages the AWS deployment roles and permissions in `Infra/Provision/s
 I used Kiro to generate and extend the GitHub Actions workflows and Terraform configuration for AWS OIDC, IAM permissions and SSM deployment.
 
 I chose the deployment architecture, reviewed the generated configuration, ran the workflows and used the resulting error logs to troubleshoot issues. AI helped identify and resolve the GitHub token permission and OIDC trust policy problems.
+
+## Task 6: Monitoring and Incident Response
+
+### What I built
+
+Added monitoring, alerting and an incident response process for the app on the EC2 VM. All of it is
+deployed by Ansible (`Infra/Configuration`), so a rebuilt VM gets the same setup.
+
+| Component | Role |
+|---|---|
+| Prometheus | Collects and stores metrics (15 days), evaluates alert rules. |
+| node-exporter | VM CPU, memory, disk and load. |
+| nginx-exporter | HTTP request count and connections from nginx `stub_status`. |
+| Alertmanager | Groups alerts and sends them to the backend. |
+| Grafana | Dashboards and alert view. Datasources: Prometheus, Alertmanager, Loki. |
+| Loki and Alloy | Container logs (already in place), searched from Grafana. |
+
+Ansible role `deploy-prometheus` runs the metrics containers on the shared `monitoring` Docker network.
+Prometheus and Alertmanager listen on `127.0.0.1` only, and Grafana is served at `/grafana/` through nginx.
+The `VM overview` dashboard is provisioned from code: CPU, memory and disk gauges, requests per second, disk
+I/O, nginx connections and load.
+
+### Alerts
+
+Rules are in `roles/deploy-prometheus/templates/alert-rules.yml.j2`. Thresholds are Ansible variables.
+
+| Alert | Condition | Severity |
+|---|---|---|
+| HighCpuUsage / CriticalCpuUsage | CPU above 85% / 95% for 5 min | warning / critical |
+| HighMemoryUsage / CriticalMemoryUsage | Memory above 85% for 5 min / 95% for 2 min | warning / critical |
+| HighDiskUsage / CriticalDiskUsage | Root disk above 80% for 10 min / 90% for 5 min | warning / critical |
+| DiskWillFillIn24h | Linear prediction from the last 6 hours says the disk fills within 24 hours | warning |
+| MonitoringTargetDown | Any scrape target (including nginx) down for 2 min | critical |
+| HighRequestRate | Above 50 requests per second for 5 min | warning |
+
+Delivery: Alertmanager posts each alert to `POST /api/alerts/webhook` on the backend. The backend stores it and
+streams it to admins on the **Alerts** page in the app (Server-Sent Events, with reconnect that does not lose
+events). The endpoint is protected by API keys that admins create in the app with a lifetime of a day, week,
+month or a custom date. Only a hash of the key is stored, and keys can be revoked. Alerts also appear in Grafana
+and Prometheus if delivery fails.
+
+### Incident response
+
+`docs/incident-response.md` is the runbook: severity levels, roles, an eight-step procedure (detect,
+acknowledge, assess, communicate, mitigate, investigate, resolve, review), a playbook for every alert,
+rollback using the recorded previous image tag, what to do when alerts stop arriving, a blameless post-mortem
+template and starting reliability targets.
+
+### Verification
+
+Done:
+- `ansible-playbook --syntax-check` passes, and all new templates render to valid YAML.
+- Backend: Ruff, mypy and 331 tests pass, including key creation, expiry, revocation, webhook authentication and admin-only access.
+- Frontend: format, lint, type check and 56 tests pass.
+
+Still to do on the VM after deploying (not yet run):
+- In Prometheus (`127.0.0.1:9090/targets`), check that `node`, `nginx` and `prometheus` are up.
+- Open `VM overview` in Grafana and confirm the panels show data.
+- Trigger an alert, for example `stress-ng --cpu 0 --timeout 600` for CPU, and confirm it appears on the app's Alerts page and later shows as resolved.
+- Stop nginx and confirm `MonitoringTargetDown` fires.
+
+### Limitations
+
+- Requests are totals from nginx, not split by endpoint or status code. The backend has no application metrics (latency, error rate), so there is no alert on errors or slow responses yet.
+- Nothing probes the app from outside. A broken backend behind a healthy nginx would not trigger an alert. A blackbox probe of `/api/healthz` is the next step.
+- Alerts reach admins through the app only. If the whole VM is down, nothing is delivered, because Prometheus runs on the same VM. An external uptime check or a second notification channel would cover that.
+- The availability targets in the runbook are proposals, not measured SLOs.
+
+### Challenges
+
+- **Reaching nginx from a container:** `stub_status` is served by the host nginx, so the exporter reaches it through `host.docker.internal`. The location only allows localhost and Docker network ranges.
+- **Host metrics from a container:** node-exporter reads the host through a read-only `/` mount and the host PID namespace, and it excludes Docker's own mounts so the disk figures match the VM.
+- **Alert delivery auth:** a shared secret in an env var could not expire or be revoked, so I replaced it with expiring API keys.
+- **Streaming through proxies:** the stream sends keepalives and an `X-Accel-Buffering: no` header so nginx does not hold events back.
+
+### How AI was used
+
+I used Kiro to write the Ansible role, alert rules, dashboard, backend endpoints, frontend page and the runbook. I chose
+the tools, the alert thresholds, the delivery path (through the app) and the key-expiry requirement, and reviewed
+the generated code. The checks listed under "Done" were run; the VM checks are still pending.
+
+### Scheduled VM stop and start
+
+To save cost, Terraform (`Infra/Provision/vm-schedule.tf`) creates EventBridge Scheduler schedules that stop the
+VM at 17:00 and start it at 09:00 East Africa Time (`Africa/Nairobi`, no daylight saving). A scoped IAM role lets the
+scheduler call only `ec2:StartInstances` and `ec2:StopInstances` on this instance. The Elastic IP and disk persist, and
+containers restart on boot. The times and an on/off switch are variables. The scheduler is free at this volume, and
+stopping 16 hours a day saves about $5 a month on a t3.micro. While stopped, the app and monitoring are off, which
+is an accepted trade-off for a non-production environment.
+
+`terraform plan` first wanted to replace the instance because of existing drift (`associate_public_ip_address`: AWS
+`true`, config `false`). I added `ignore_changes` for that attribute, and the plan is now 4 resources to add and none
+changed or destroyed.
+
+With `vm_notification_email` set, an EventBridge rule on EC2 state-change events sends an email through SNS when the
+VM is stopping and when it is running again, whether the change came from the schedule or by hand.
+
