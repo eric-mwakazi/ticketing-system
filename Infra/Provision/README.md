@@ -256,6 +256,9 @@ East Africa Time, every day. No plugin is needed, and the schedule runs in AWS s
 - The Elastic IP and the disk are kept, so the address and data stay the same. Docker and nginx start on boot.
 - While stopped, the app, monitoring and CI/CD deploys are off. Allow a few minutes after 09:00 for the containers.
 - Cost: the scheduler is free at this volume. Stopping 16 hours a day saves roughly $5 a month on a t3.micro.
+- Email: set `vm_notification_email` and apply. You get an email when the VM starts stopping and when it is
+  running again, including manual stops. Accept the AWS confirmation email once, or nothing is delivered.
+  "Running" means EC2 has booted. The app takes a few more minutes to answer while Docker starts the containers.
 - Test it without waiting: `aws ec2 stop-instances --instance-ids <id>` then `start-instances`, or edit the cron
   to a time a few minutes ahead and apply.
 

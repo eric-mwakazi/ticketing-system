@@ -135,3 +135,14 @@ variable "vm_start_cron" {
   type        = string
   default     = "cron(0 9 * * ? *)"
 }
+
+variable "vm_notification_email" {
+  description = "Email address told when the VM starts stopping or is running again. Empty turns notifications off. AWS sends a confirmation email that must be accepted once."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.vm_notification_email == "" || can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", var.vm_notification_email))
+    error_message = "vm_notification_email must be an email address or empty."
+  }
+}

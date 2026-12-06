@@ -272,3 +272,6 @@ is an accepted trade-off for a non-production environment.
 `true`, config `false`). I added `ignore_changes` for that attribute, and the plan is now 4 resources to add and none
 changed or destroyed.
 
+With `vm_notification_email` set, an EventBridge rule on EC2 state-change events sends an email through SNS when the
+VM is stopping and when it is running again, whether the change came from the schedule or by hand.
+
