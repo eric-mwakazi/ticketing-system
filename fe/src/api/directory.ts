@@ -53,3 +53,18 @@ export function loadDirectory(token: string): Promise<Directory> {
   });
   return value;
 }
+
+/** Someone a new ticket can be handed to. No email: anyone may ask for this list. */
+export interface Assignable {
+  id: number;
+  name: string;
+  role: string;
+}
+
+/** Active people except you, admins first. Any signed-in user. */
+export async function listAssignable(token: string): Promise<Assignable[]> {
+  const data = await request<{ users: Assignable[] }>("/api/users/assignable", {
+    token,
+  });
+  return data.users;
+}

@@ -891,3 +891,110 @@ def test_new_attachments_need_storage_but_text_edits_do_not(desk: Desk) -> None:
 
     assert files.status_code == 503
     assert text_only.status_code == 200
+
+
+# --- handing a ticket to someone when creating it ---------------------
+
+
+def test_creator_can_assign_a_new_ticket_to_another_user(desk: Desk) -> None:
+    res = create_ticket(
+        desk.client, desk.creator, assigned_to_id=desk.assignee_id
+    )
+
+    assert res.status_code == 201
+    data = res.json()["data"]
+    assert data["status"] == "todo"
+    assert data["assigned_to"]["id"] == desk.assignee_id
+    assert data["team"] is None
+    assert [h["to_status"] for h in data["history"]] == ["pending", "todo"]
+    assert data["history"][1]["changed_by_id"] == desk.creator_id
+    # The assignee can see it and move it forward.
+    ticket_id = data["id"]
+    assert (
+        desk.client.get(
+            f"/api/tickets/{ticket_id}", headers=desk.assignee
+        ).status_code
+        == 200
+    )
+    moved = set_status(desk.client, desk.assignee, ticket_id, "in_progress")
+    assert moved.status_code == 200
+
+
+def test_unsure_creator_can_assign_straight_to_an_admin(desk: Desk) -> None:
+    res = create_ticket(desk.client, desk.creator, assigned_to_id=desk.admin_id)
+
+    assert res.status_code == 201
+    assert res.json()["data"]["assigned_to"]["id"] == desk.admin_id
+    unread = desk.client.get("/api/notifications", headers=desk.admin).json()
+    types = [n["type"] for n in unread["data"]["notifications"]]
+    # The admin gets one "assigned to you" notice, not a second "new ticket".
+    assert types == ["assigned_to_you"]
+
+
+def test_other_admins_still_hear_about_a_ticket_given_to_someone(
+    desk: Desk,
+) -> None:
+    create_ticket(desk.client, desk.creator, assigned_to_id=desk.assignee_id)
+
+    admin_types = [
+        n["type"]
+        for n in desk.client.get(
+            "/api/notifications", headers=desk.admin
+        ).json()["data"]["notifications"]
+    ]
+    assignee_types = [
+        n["type"]
+        for n in desk.client.get(
+            "/api/notifications", headers=desk.assignee
+        ).json()["data"]["notifications"]
+    ]
+    assert admin_types == ["new_ticket"]
+    assert assignee_types == ["assigned_to_you"]
+
+
+def test_cannot_assign_a_new_ticket_to_yourself_or_a_bad_user(
+    desk: Desk,
+) -> None:
+    mine = create_ticket(
+        desk.client, desk.creator, assigned_to_id=desk.creator_id
+    )
+    assert mine.status_code == 422
+    assert (
+        create_ticket(
+            desk.client, desk.creator, assigned_to_id=9999
+        ).status_code
+        == 404
+    )
+    assert (
+        create_ticket(desk.client, desk.creator, assigned_to_id=0).status_code
+        == 422
+    )
+    # A rejected request creates nothing.
+    listing = desk.client.get("/api/tickets", headers=desk.creator).json()
+    assert listing["data"]["total"] == 0
+
+
+def test_cannot_assign_a_new_ticket_to_a_disabled_user(desk: Desk) -> None:
+    off = desk.client.patch(
+        f"/api/users/{desk.other_id}/status",
+        json={"status": "disabled"},
+        headers=desk.admin,
+    )
+    assert off.status_code == 200, off.text
+
+    res = create_ticket(desk.client, desk.creator, assigned_to_id=desk.other_id)
+
+    assert res.status_code == 409
+
+
+def test_assignable_users_list_hides_emails_and_yourself(desk: Desk) -> None:
+    res = desk.client.get("/api/users/assignable", headers=desk.creator)
+
+    assert res.status_code == 200
+    users = res.json()["data"]["users"]
+    ids = [u["id"] for u in users]
+    assert desk.creator_id not in ids
+    assert {desk.assignee_id, desk.other_id, desk.admin_id} <= set(ids)
+    assert users[0]["id"] == desk.admin_id  # admins first
+    assert all(set(u) == {"id", "name", "role"} for u in users)
+    assert desk.client.get("/api/users/assignable").status_code == 401

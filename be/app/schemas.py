@@ -180,6 +180,9 @@ class TicketCreate(BaseModel):
     attachments: list[str] = Field(
         default_factory=list, max_length=MAX_ATTACHMENTS_PER_TICKET
     )
+    # Hand the ticket straight to this person (an admin, if unsure). Leave
+    # out to let an admin choose; the ticket then starts as pending.
+    assigned_to_id: int | None = Field(default=None, ge=1)
 
     _text = field_validator("title", "description")(_not_blank)
 

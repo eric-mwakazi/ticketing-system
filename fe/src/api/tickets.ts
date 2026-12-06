@@ -46,6 +46,8 @@ export interface NewTicket {
   description: string;
   /** Object URLs returned by the file upload. */
   attachments: string[];
+  /** Hand the ticket straight to this person. Leave out to let an admin choose. */
+  assigned_to_id?: number;
 }
 
 /**

@@ -9,6 +9,9 @@ Life of a ticket:
 
 Rules:
 - Anyone logged in can create a ticket. It starts as `pending`.
+- The creator may hand it to another active user straight away (an admin
+  if they are unsure). It then starts as `todo` with that person as the
+  assignee and no team; an admin can still set a team later.
 - Only an admin assigns it (to an active team and one of that team's
   members). Assigning a pending ticket moves it to `todo`.
 - The assignee (or an admin) moves it forward: todo, in_progress, in_review.
@@ -181,11 +184,33 @@ def _record(
     )
 
 
+def _creation_assignee(db: DbSession, creator: User, user_id: int) -> User:
+    """The person a new ticket is handed to, or the matching error."""
+    if user_id == creator.id:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "You cannot assign a ticket to yourself",
+        )
+    assignee = db.get(User, user_id)
+    if assignee is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+    if not assignee.is_active:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "That user's account is disabled"
+        )
+    return assignee
+
+
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_ticket(
     body: TicketCreate, user: CurrentUser, db: DbSession
 ) -> dict[str, Any]:
     urls = _attachment_urls(user, user.id, body.attachments)
+    assignee = (
+        None
+        if body.assigned_to_id is None
+        else _creation_assignee(db, user, body.assigned_to_id)
+    )
     ticket = Ticket(
         title=body.title,
         description=body.description,
@@ -196,7 +221,11 @@ def create_ticket(
     db.add(ticket)
     db.flush()  # get the id for the history row
     _record(db, ticket, None, TicketStatus.PENDING, user)
-    notifications.new_ticket(db, ticket, user)
+    if assignee is not None:
+        ticket.assigned_to_id = assignee.id
+        ticket.status = TicketStatus.TODO
+        _record(db, ticket, TicketStatus.PENDING, TicketStatus.TODO, user)
+    notifications.new_ticket(db, ticket, user, assignee)
     db.commit()
     logger.info("Ticket created: id=%s by=%s", ticket.id, user.id)
     return utils.resp(
