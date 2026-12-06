@@ -44,9 +44,26 @@
     mode: "0644"
   become: yes
 
+- name: Build backend .env content
+  vars:
+    env_src: "{{ lookup('file', app_env_src) }}"
+    override_line: "AWS_LOCAL_S3={{ AWS_LOCAL_S3 | default('') }}"
+    nl: "\n"
+  set_fact:
+    # If vars/secrets.yml sets AWS_LOCAL_S3, it replaces the value from be/.env
+    # (or is appended if be/.env has no AWS_LOCAL_S3 line).
+    app_env_content: >-
+      {{
+        env_src if AWS_LOCAL_S3 is not defined
+        else (env_src | regex_replace('(?m)^AWS_LOCAL_S3=.*$', override_line))
+          if env_src is search('(?m)^AWS_LOCAL_S3=')
+        else env_src ~ nl ~ override_line
+      }}
+  no_log: true
+
 - name: Copy backend .env
   copy:
-    src: "{{ app_env_src }}"
+    content: "{{ app_env_content }}\n"
     dest: "{{ app_dir }}/be/.env"
     mode: "0600"
   no_log: true

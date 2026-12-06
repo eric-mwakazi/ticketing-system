@@ -170,7 +170,7 @@ Terraform manages the AWS deployment roles and permissions in `Infra/Provision/s
 - **Dispatch permissions:** Fixed a GitHub token permission issue by granting repository Contents read and write access.
 - **Branch handling:** Corrected the workflow to use the branch provided by the dispatch instead of assuming `master`.
 - **Branch protection:** Configured the workflow to use a token owner with permission to bypass the branch protection rule.
-- **OIDC authentication:** Fixed an incorrect `sub` claim in the Terraform trust policy after checking the live IAM role.
+- **OIDC authentication:** Fixed the `sub` claim in the Terraform trust policy. A temporary workflow step that printed the token claims showed the repository uses GitHub's immutable-ID subject format (`repo:<owner>@<owner_id>/<repo>@<repo_id>:ref:refs/heads/release`), so the trust policy now matches that exact value.
 - **Service detection:** Explicitly passed the service name because both images use the same Docker Hub repository.
 
 ### How AI was used
