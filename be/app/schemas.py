@@ -1,4 +1,5 @@
 import re
+from datetime import datetime
 from typing import Literal
 
 from pydantic import (
@@ -262,3 +263,33 @@ class CommentRequest(BaseModel):
     body: str = Field(min_length=1, max_length=5000)
 
     _text = field_validator("body")(_not_blank)
+
+
+class AlertmanagerAlert(BaseModel):
+    """One alert in an Alertmanager webhook payload (extra fields ignored)."""
+
+    status: Literal["firing", "resolved"]
+    labels: dict[str, str] = Field(default_factory=dict)
+    annotations: dict[str, str] = Field(default_factory=dict)
+    startsAt: str | None = None  # noqa: N815 (Alertmanager's field names)
+    endsAt: str | None = None  # noqa: N815
+    fingerprint: str | None = None
+
+
+class AlertmanagerPayload(BaseModel):
+    alerts: list[AlertmanagerAlert] = Field(max_length=200)
+
+
+class ApiKeyCreate(BaseModel):
+    """Make an alert API key that lasts a day, week, month (30 days) or until
+    a date you choose (`expires_at`, at most one year ahead)."""
+
+    name: str = Field(min_length=1, max_length=80)
+    expires_in: Literal["day", "week", "month", "custom"]
+    expires_at: datetime | None = None
+
+    @model_validator(mode="after")
+    def _custom_needs_date(self) -> "ApiKeyCreate":
+        if self.expires_in == "custom" and self.expires_at is None:
+            raise ValueError("expires_at is required when expires_in is custom")
+        return self

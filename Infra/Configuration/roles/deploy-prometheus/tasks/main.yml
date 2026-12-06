@@ -1,0 +1,86 @@
+---
+- name: Ensure shared docker network {{ monitoring_network }} exists
+  shell: docker network inspect {{ monitoring_network }} >/dev/null 2>&1 || docker network create {{ monitoring_network }}
+  register: prometheus_network
+  changed_when: prometheus_network.stdout | length > 0
+  become: yes
+
+- name: Create Prometheus directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ prometheus_dir }}"
+    - "{{ prometheus_dir }}/rules"
+  become: yes
+
+- name: Create Prometheus and Alertmanager data directories with correct ownership
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ prometheus_uid }}"
+    group: "{{ prometheus_gid }}"
+    mode: "0755"
+  loop:
+    - "{{ prometheus_dir }}/data"
+    - "{{ prometheus_dir }}/alertmanager-data"
+  become: yes
+
+- name: Copy Prometheus configuration
+  template:
+    src: prometheus.yml.j2
+    dest: "{{ prometheus_dir }}/prometheus.yml"
+    mode: "0644"
+  become: yes
+  register: prometheus_config
+
+- name: Copy alert rules
+  template:
+    src: alert-rules.yml.j2
+    dest: "{{ prometheus_dir }}/rules/alerts.yml"
+    mode: "0644"
+  become: yes
+  register: prometheus_rules
+
+- name: Copy Alertmanager configuration
+  template:
+    src: alertmanager.yml.j2
+    dest: "{{ prometheus_dir }}/alertmanager.yml"
+    mode: "0600"
+    owner: "{{ prometheus_uid }}"
+    group: "{{ prometheus_gid }}"
+  no_log: true
+  become: yes
+  register: alertmanager_config
+
+- name: Copy Prometheus docker-compose file
+  template:
+    src: docker-compose.yml.j2
+    dest: "{{ prometheus_dir }}/docker-compose.yml"
+    mode: "0644"
+  become: yes
+  register: prometheus_compose
+
+- name: Start monitoring stack
+  command: docker compose up -d
+  args:
+    chdir: "{{ prometheus_dir }}"
+  become: yes
+
+- name: Recreate monitoring stack if configuration changed
+  command: docker compose up -d --force-recreate
+  args:
+    chdir: "{{ prometheus_dir }}"
+  when: (prometheus_config.changed or prometheus_rules.changed or alertmanager_config.changed) and not prometheus_compose.changed
+  become: yes
+
+- name: Wait for Prometheus to be ready
+  uri:
+    url: "http://{{ prometheus_bind_address }}:{{ prometheus_http_port }}/-/ready"
+    status_code: 200
+  register: prometheus_ready
+  retries: 12
+  delay: 5
+  until: prometheus_ready.status == 200
+  changed_when: false

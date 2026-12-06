@@ -1,6 +1,6 @@
 # Ticketing System configuration (Ansible)
 
-Configures the VM that runs the ticketing system, Loki, Alloy and Grafana.
+Configures the VM that runs the ticketing system, Loki, Alloy, Prometheus and Grafana.
 
 ## What gets deployed
 
@@ -8,7 +8,8 @@ Configures the VM that runs the ticketing system, Loki, Alloy and Grafana.
 |---|---|
 | `install-docker` | Docker Engine and the compose plugin |
 | `deploy-loki` | Loki on `127.0.0.1:3100` |
-| `deploy-grafana` | Grafana on `127.0.0.1:3001`, Loki datasource provisioned |
+| `deploy-prometheus` | Prometheus, node-exporter, nginx-exporter, Alertmanager (VM CPU/RAM/disk, requests, alerts) |
+| `deploy-grafana` | Grafana on `127.0.0.1:3001`, Loki and Prometheus datasources, `VM overview` dashboard |
 | `deploy-app` | Backend (`:8000`) and frontend (`:3000`) from `deployment-manifests/docker-compose.yaml` |
 | `deploy-nginx` | Host nginx, routes below |
 | `deploy-alloy` | Alloy, ships container logs to Loki |

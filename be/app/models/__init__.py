@@ -1,3 +1,5 @@
+from app.models.alert_event import AlertEvent
+from app.models.api_key import ApiKey
 from app.models.enums import (
     NotificationType,
     RoleStatus,
@@ -18,6 +20,8 @@ from app.models.ticket import (
 from app.models.user import User
 
 __all__ = [
+    "AlertEvent",
+    "ApiKey",
     "Notification",
     "NotificationType",
     "RevokedToken",

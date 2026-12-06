@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { GuestOnly, RequireAdmin, RequireAuth } from "./auth/routes";
 import { AppShell } from "./components/AppShell";
+import { AlertsPage } from "./pages/AlertsPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NewTicketPage } from "./pages/NewTicketPage";
 import { PeoplePage } from "./pages/PeoplePage";
@@ -61,6 +62,14 @@ export function App() {
           element={
             <RequireAdmin>
               <TeamsPage />
+            </RequireAdmin>
+          }
+        />
+        <Route
+          path="/admin/alerts"
+          element={
+            <RequireAdmin>
+              <AlertsPage />
             </RequireAdmin>
           }
         />

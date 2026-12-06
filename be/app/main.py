@@ -6,6 +6,8 @@ from fastapi import FastAPI
 
 from app import models  # noqa: F401  (registers tables with Base)
 from app.api import (
+    alert_keys,
+    alerts,
     auth,
     comments,
     files,
@@ -71,3 +73,5 @@ app.include_router(users.router, prefix="/api")
 app.include_router(tickets.router, prefix="/api")
 app.include_router(comments.router, prefix="/api")
 app.include_router(notifications.router, prefix="/api")
+app.include_router(alert_keys.router, prefix="/api")
+app.include_router(alerts.router, prefix="/api")

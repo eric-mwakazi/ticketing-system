@@ -11,3 +11,6 @@ grafana_gid: 472
 # Shared docker network with Loki, so Grafana reaches Loki by container name
 monitoring_network: "monitoring"
 grafana_loki_url: "http://{{ loki_container_name | default('loki') }}:3100"
+# Prometheus and Alertmanager, reached by container name over the monitoring network
+grafana_prometheus_url: "http://{{ prometheus_container_name | default('prometheus') }}:9090"
+grafana_alertmanager_url: "http://{{ alertmanager_container_name | default('alertmanager') }}:9093"

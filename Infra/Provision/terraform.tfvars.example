@@ -8,3 +8,9 @@ environment = "dev"
 # ssm_parameter_prefix   = "/ticketing"
 # force_destroy          = false  # true only for throwaway environments; apply it before terraform destroy
 # create_app_access_key  = false  # true only if you want a static key stored in Parameter Store
+
+# Nightly stop and morning start of the VM (EventBridge Scheduler)
+# enable_vm_schedule   = true
+# vm_schedule_timezone = "Africa/Nairobi"        # East Africa Time, UTC+3
+# vm_stop_cron         = "cron(0 17 * * ? *)"    # every day 17:00
+# vm_start_cron        = "cron(0 9 * * ? *)"     # every day 09:00; weekdays: cron(0 9 ? * MON-FRI *)

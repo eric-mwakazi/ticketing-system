@@ -247,6 +247,18 @@ Risks to know about:
   backend (it caches settings in memory).
 - `terraform destroy` removes the IAM user, key and parameters.
 
+## Nightly stop and morning start
+`vm-schedule.tf` creates two EventBridge Scheduler schedules that stop the VM at 17:00 and start it at 09:00
+East Africa Time, every day. No plugin is needed, and the schedule runs in AWS so it can start a stopped VM.
+
+- Turn it off with `enable_vm_schedule = false`. Change times with `vm_stop_cron`, `vm_start_cron` and
+  `vm_schedule_timezone` (see `terraform.tfvars.example`).
+- The Elastic IP and the disk are kept, so the address and data stay the same. Docker and nginx start on boot.
+- While stopped, the app, monitoring and CI/CD deploys are off. Allow a few minutes after 09:00 for the containers.
+- Cost: the scheduler is free at this volume. Stopping 16 hours a day saves roughly $5 a month on a t3.micro.
+- Test it without waiting: `aws ec2 stop-instances --instance-ids <id>` then `start-instances`, or edit the cron
+  to a time a few minutes ahead and apply.
+
 ## Destroying
 
 `terraform destroy` fails with `BucketNotEmpty` if a bucket still holds files.

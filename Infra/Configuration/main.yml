@@ -24,6 +24,7 @@
   roles:
     - install-docker
     - deploy-loki
+    - deploy-prometheus
     - deploy-grafana
     - deploy-app
     - deploy-nginx
