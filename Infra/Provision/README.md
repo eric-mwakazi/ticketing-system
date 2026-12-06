@@ -264,6 +264,11 @@ East Africa Time, every day. No plugin is needed, and the schedule runs in AWS s
 
 ## Destroying
 
+`terraform destroy` also deletes the region's default VPC with its subnets, internet gateway and DHCP
+options (`default-vpc.tf`), and `terraform apply` creates it again when it is missing. Destroy needs the
+AWS CLI logged in, because a short script removes the parts the provider does not. Do not use this in a
+region where anything else runs in the default VPC.
+
 `terraform destroy` fails with `BucketNotEmpty` if a bucket still holds files.
 This is intentional: S3 itself refuses to delete a non-empty bucket, and
 `force_destroy` defaults to `false` so one wrong command cannot wipe your
