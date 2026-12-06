@@ -26,7 +26,7 @@ services:
     networks:
       - ticketing-network
   frontend:
-    image: mwakazi/ticketing-system:fe-release-03acf378696fdc5c1d8a7350701f968952c06135
+    image: mwakazi/ticketing-system:fe-release-538cf12f1062eeea7e783ce466c7824e25968739
     container_name: ticketing-frontend
     restart: unless-stopped
     ports:

@@ -1,6 +1,6 @@
 deployment_manifests_uat_docker_compose_yaml_frontend:
-  previous: "mwakazi/ticketing-system:fe-release-d81ab4d29f4b934c07722ba8fac3c7ccdf1b1736"
-  latest: mwakazi/ticketing-system:fe-release-03acf378696fdc5c1d8a7350701f968952c06135
+  previous: "mwakazi/ticketing-system:fe-release-03acf378696fdc5c1d8a7350701f968952c06135"
+  latest: mwakazi/ticketing-system:fe-release-538cf12f1062eeea7e783ce466c7824e25968739
 deployment_manifests_uat_docker_compose_yaml_backend:
   previous: "mwakazi/ticketing-system:be-release-d81ab4d29f4b934c07722ba8fac3c7ccdf1b1736"
   latest: mwakazi/ticketing-system:be-release-03acf378696fdc5c1d8a7350701f968952c06135
