@@ -6,10 +6,10 @@ on:
     branches: [release]
     paths:
       - "be/**"
-      - ".github/workflows/be-prod.yml"
+      - ".github/workflows/be-release.yml"
 
 concurrency:
-  group: be-prod
+  group: be-release
   cancel-in-progress: false
 
 permissions:
@@ -42,7 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/ticketing-system
-      TAG_HASH: be-prod-${{ github.sha }}
+      TAG_HASH: be-release-${{ github.sha }}
 
     steps:
       - uses: actions/checkout@v4

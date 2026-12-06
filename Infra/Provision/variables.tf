@@ -1,7 +1,33 @@
+
 variable "aws_region" {
-  description = "AWS region for the bucket and the SSM parameters."
+  description = "AWS deployment region"
   type        = string
   default     = "us-east-1"
+}
+
+variable "instance_type" {
+  description = "EC2 instance type"
+  type        = string
+  default     = "t3.micro"
+}
+
+variable "ssh_key_path" {
+  description = "Path to the SSH private key"
+  type        = string
+  default     = "~/.ssh/ticketing-dev.pem"
+}
+
+variable "key_pair_name" {
+  description = "AWS EC2 key pair name"
+  type        = string
+  default     = "ticketing-dev"
+}
+
+
+variable "s3_test_path" {
+  description = "Directory containing upload/sample.txt and download destination."
+  type        = string
+  default     = "./test-data"
 }
 
 variable "project" {

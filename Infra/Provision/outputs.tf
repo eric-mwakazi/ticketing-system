@@ -1,3 +1,23 @@
+
+output "instance_id" {
+  value = aws_instance.web.id
+}
+
+output "application_url" {
+  description = "URL to access the application"
+  value       = "http://${aws_eip.web.public_ip}"
+}
+
+output "instance_public_ip" {
+  description = "Static Elastic IP address"
+  value       = aws_eip.web.public_ip
+}
+
+output "ssh_command" {
+  description = "SSH connection command"
+  value       = "ssh -i ~/.ssh/ticketing-dev.pem ubuntu@${aws_eip.web.public_ip}"
+}
+
 output "bucket_name" {
   description = "Attachments bucket name."
   value       = aws_s3_bucket.attachments.bucket

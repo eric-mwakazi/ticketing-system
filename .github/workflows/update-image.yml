@@ -1,0 +1,141 @@
+on:
+  repository_dispatch:
+    types: [update-manifest]
+concurrency:
+  group: manifest-update-${{ github.ref }}
+  cancel-in-progress: false
+# concurrency:
+#   group: manifest-update-${{ github.event.client_payload.manifest_path }}
+#   cancel-in-progress: false
+
+jobs:
+  update-image-in-docker-compose:
+    if: contains(github.event.client_payload.manifest_path || github.event.client_payload.MANIFEST_PATH, 'docker-compose.yaml') || contains(github.event.client_payload.manifest_path || github.event.client_payload.MANIFEST_PATH, 'docker-compose.yml')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout current repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_TOKEN }}
+          ref: master
+
+      - name: Print received payload
+        run: |
+          echo "Triggered docker-compose image update"
+          echo "Image: ${{ github.event.client_payload.image }}"
+          echo "Service: ${{ github.event.client_payload.service || github.event.client_payload.SERVICE_NAME }}"
+          echo "Manifest Path: ${{ github.event.client_payload.manifest_path || github.event.client_payload.MANIFEST_PATH }}"
+          echo "Base Dir: ${{ github.event.client_payload.base_dir || github.event.client_payload.BASEDIR }}"
+
+      - name: Resolve docker-compose path
+        id: resolve
+        run: |
+          RAW="${{ github.event.client_payload.manifest_path || github.event.client_payload.MANIFEST_PATH }}"
+          SERVICE="${{ github.event.client_payload.service || github.event.client_payload.SERVICE_NAME }}"
+          NEW_IMAGE="${{ github.event.client_payload.image }}"
+
+          if [[ -z "$RAW" ]]; then
+            echo "❌ MANIFEST_PATH/manifest_path is required in client payload"
+            exit 1
+          fi
+
+          FOUND="$RAW"
+
+          if [[ ! -f "$FOUND" ]]; then
+            echo "❌ Manifest file not found at path: $FOUND"
+            exit 1
+          fi
+
+          if [[ -z "$SERVICE" ]]; then
+            IMAGE_REPO="${NEW_IMAGE%%:*}"
+            MATCHES="$(yq eval -r '.services | to_entries | .[] | .key + "\t" + (.value.image // "")' "$FOUND" | awk -F '\t' -v repo="$IMAGE_REPO" '$2 == repo || index($2, repo ":") == 1 { print $1 }')"
+            COUNT="$(echo "$MATCHES" | sed '/^\s*$/d' | wc -l | tr -d ' ')"
+
+            if [[ "$COUNT" == "1" ]]; then
+              SERVICE="$(echo "$MATCHES" | sed -n '1p')"
+              echo "Auto-resolved service: $SERVICE"
+            elif [[ "$COUNT" -gt "1" ]]; then
+              echo "❌ SERVICE_NAME/service was not provided and multiple services match image repo '$IMAGE_REPO'"
+              echo "$MATCHES"
+              exit 1
+            else
+              echo "❌ SERVICE_NAME/service is required (could not infer from image '$NEW_IMAGE')"
+              exit 1
+            fi
+          fi
+
+          TRACKER_FILE="$(dirname "$FOUND")/prod_images_trucker.yaml"
+
+          echo "resolved_path=$FOUND" >> $GITHUB_OUTPUT
+          echo "resolved_service=$SERVICE" >> $GITHUB_OUTPUT
+          echo "resolved_tracker=$TRACKER_FILE" >> $GITHUB_OUTPUT
+          echo "Resolved manifest path: $FOUND"
+
+      - name: Verify service exists in docker-compose
+        run: |
+          FILE="${{ steps.resolve.outputs.resolved_path }}"
+          SERVICE="${{ steps.resolve.outputs.resolved_service }}"
+
+          if [[ "$(yq eval ".services.\"$SERVICE\".image" "$FILE")" == "null" ]]; then
+            echo "❌ Service '$SERVICE' with an image key was not found in $FILE"
+            exit 1
+          fi
+
+      - name: Update exact service image in docker-compose
+        run: |
+          FILE="${{ steps.resolve.outputs.resolved_path }}"
+          SERVICE="${{ steps.resolve.outputs.resolved_service }}"
+          NEW_IMAGE="${{ github.event.client_payload.image }}"
+
+          BEFORE_IMAGE="$(yq eval ".services.\"$SERVICE\".image" "$FILE")"
+          yq eval -i ".services.\"$SERVICE\".image = \"$NEW_IMAGE\"" "$FILE"
+          AFTER_IMAGE="$(yq eval ".services.\"$SERVICE\".image" "$FILE")"
+
+          echo "Before: $BEFORE_IMAGE"
+          echo "After:  $AFTER_IMAGE"
+
+      - name: Update image history in sibling prod_images_trucker.yaml
+        run: |
+          FILE="${{ steps.resolve.outputs.resolved_path }}"
+          SERVICE="${{ steps.resolve.outputs.resolved_service }}"
+          TRACKER_FILE="${{ steps.resolve.outputs.resolved_tracker }}"
+          NEW_IMAGE="${{ github.event.client_payload.image }}"
+
+          if [[ ! -f "$TRACKER_FILE" ]]; then
+            echo "{}" > "$TRACKER_FILE"
+          fi
+
+          HISTORY_KEY="${FILE}_${SERVICE}"
+          HISTORY_KEY="${HISTORY_KEY//\//_}"
+          HISTORY_KEY="${HISTORY_KEY//-/_}"
+          HISTORY_KEY="${HISTORY_KEY//./_}"
+
+          CURRENT_LATEST="$(yq eval ".\"$HISTORY_KEY\".latest" "$TRACKER_FILE")"
+          if [[ "$CURRENT_LATEST" == "null" ]]; then
+            CURRENT_LATEST=""
+          fi
+
+          yq eval -i ".\"$HISTORY_KEY\".previous = \"$CURRENT_LATEST\"" "$TRACKER_FILE"
+          yq eval -i ".\"$HISTORY_KEY\".latest = \"$NEW_IMAGE\"" "$TRACKER_FILE"
+
+          echo "Updated tracker key: $HISTORY_KEY"
+          echo "Tracker file: $TRACKER_FILE"
+
+      - name: Commit and push change
+        run: |
+          FILE="${{ steps.resolve.outputs.resolved_path }}"
+          TRACKER_FILE="${{ steps.resolve.outputs.resolved_tracker }}"
+          SERVICE="${{ steps.resolve.outputs.resolved_service }}"
+          NEW_IMAGE="${{ github.event.client_payload.image }}"
+
+          if git diff --quiet -- "$FILE" "$TRACKER_FILE"; then
+            echo "No changes detected in $FILE and $TRACKER_FILE"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git add "$FILE" "$TRACKER_FILE"
+          git commit -m "Update image for $SERVICE to $NEW_IMAGE"
+          git push origin master

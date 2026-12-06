@@ -1,5 +1,17 @@
 # Infra / Provision
+## Notes
+- Ensure Git is configured correctly for line endings to avoid issues with LF/CRLF.
 
+### Configure Git
+*Run this on your Linux machine:*
+```bash
+git config --global core.autocrlf input
+git config --global core.eol lf
+```
+*For Windows contributors, recommend:*
+```bash
+git config --global core.autocrlf true
+```
 Terraform for the backend's file storage. It creates:
 
 - A **private S3 bucket** for ticket attachments: all public access blocked,
