@@ -171,13 +171,6 @@ jobs:
 
       # Deploy to the VM through AWS Systems Manager Run Command. No SSH.
       # Skipped until the AWS_DEPLOY_ROLE_ARN repository variable is set (terraform output github_deploy_role_arn).
-      # TEMPORARY: print the OIDC claims (not the token) to compare with the role's trust policy. Remove once deploy works.
-      - name: Debug OIDC claims
-        if: vars.AWS_DEPLOY_ROLE_ARN != ''
-        run: |
-          TOKEN="$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)"
-          echo "$TOKEN" | jq -R 'split(".")[1] | gsub("-";"+") | gsub("_";"/") | @base64d | fromjson | {sub, aud, iss, ref, repository, event_name, job_workflow_ref}'
-
       - name: Configure AWS credentials (OIDC)
         if: vars.AWS_DEPLOY_ROLE_ARN != ''
         uses: aws-actions/configure-aws-credentials@v4

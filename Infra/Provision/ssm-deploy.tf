@@ -25,6 +25,28 @@ variable "create_github_oidc_provider" {
   default     = true
 }
 
+# This repository's OIDC tokens use GitHub's immutable-ID subject format:
+#   repo:<owner>@<owner_id>/<repo>@<repo_id>:ref:<ref>
+# The IDs survive renames, so a new repo reusing the name cannot assume the role.
+# Find them with: curl -s https://api.github.com/repos/<owner>/<repo> (owner.id, id)
+variable "github_owner_id" {
+  description = "Numeric GitHub ID of the repository owner, used in the OIDC sub claim."
+  type        = string
+  default     = "123241068"
+}
+
+variable "github_repository_id" {
+  description = "Numeric GitHub ID of the repository, used in the OIDC sub claim."
+  type        = string
+  default     = "1482495460"
+}
+
+locals {
+  github_owner     = split("/", var.github_repository)[0]
+  github_repo_name = split("/", var.github_repository)[1]
+  github_oidc_sub  = "repo:${local.github_owner}@${var.github_owner_id}/${local.github_repo_name}@${var.github_repository_id}:ref:${var.github_deploy_ref}"
+}
+
 # 1. SSM agent permissions for the VM
 resource "aws_iam_role_policy_attachment" "web_ssm_core" {
   role       = aws_iam_role.web.name
@@ -67,7 +89,7 @@ data "aws_iam_policy_document" "github_deploy_assume" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:ref:${var.github_deploy_ref}"]
+      values   = [local.github_oidc_sub]
     }
   }
 }
