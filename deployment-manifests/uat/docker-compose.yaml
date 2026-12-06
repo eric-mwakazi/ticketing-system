@@ -25,9 +25,8 @@ services:
           memory: 512M
     networks:
       - ticketing-network
-
   frontend:
-    image: mwakazi/ticketing-system:fe-prod-cbbda021f96bd9a114f82e818e0f9f3fbd566799
+    image: mwakazi/ticketing-system:fe-release-f1c744e09cc7f39047704c3db5f74e92d0083082
     container_name: ticketing-frontend
     restart: unless-stopped
     ports:
@@ -41,7 +40,6 @@ services:
           memory: 128M
     networks:
       - ticketing-network
-
 networks:
   ticketing-network:
     driver: bridge
