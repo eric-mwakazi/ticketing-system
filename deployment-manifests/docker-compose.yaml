@@ -1,7 +1,8 @@
 
 services:
   backend:
-    image: mwakazi/ticketing-system:be-release
+    # image: mwakazi/ticketing-system:be-release
+    image: mwakazi/ticketing-system:be-release-8e1ca39c1eec556837276415a0b2da84e40629b5
     container_name: ticketing-backend
     restart: unless-stopped
     ports:
@@ -18,17 +19,28 @@ services:
     # volumes:
     #   - /opt/ticketing-system/uploads:/data/uploads
 
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 512M
     networks:
       - ticketing-network
 
   frontend:
-    image: mwakazi/ticketing-system:fe-release
+    # image: mwakazi/ticketing-system:fe-release
+    image: mwakazi/ticketing-system:fe-release-8e1ca39c1eec556837276415a0b2da84e40629b5
     container_name: ticketing-frontend
     restart: unless-stopped
     ports:
       - "3000:80"
     depends_on:
       - backend
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
     networks:
       - ticketing-network
 

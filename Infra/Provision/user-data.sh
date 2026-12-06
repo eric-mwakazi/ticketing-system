@@ -4,19 +4,19 @@ set -euxo pipefail
 apt-get update -y
 apt-get install -y nginx ufw openssh-server
 
-# Configure SSH security
-SSHD_CONFIG="/etc/ssh/sshd_config"
+# # Configure SSH security
+# SSHD_CONFIG="/etc/ssh/sshd_config"
 
-# Disable root login and password authentication
-sed -i \
-  -e 's/^#\?PermitRootLogin.*/PermitRootLogin no/' \
-  -e 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' \
-  -e 's/^#\?PubkeyAuthentication.*/PubkeyAuthentication yes/' \
-  -e 's/^#\?MaxAuthTries.*/MaxAuthTries 3/' \
-  "$SSHD_CONFIG"
+# # Disable root login and password authentication
+# sed -i \
+#   -e 's/^#\?PermitRootLogin.*/PermitRootLogin no/' \
+#   -e 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' \
+#   -e 's/^#\?PubkeyAuthentication.*/PubkeyAuthentication yes/' \
+#   -e 's/^#\?MaxAuthTries.*/MaxAuthTries 3/' \
+#   "$SSHD_CONFIG"
 
-# Validate SSH configuration before proceeding
-sshd -t
+# # Validate SSH configuration before proceeding
+# sshd -t
 
 # Configure firewall
 ufw default deny incoming

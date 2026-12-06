@@ -1,0 +1,13 @@
+---
+loki_dir: "{{ WORK_DIR | default('/opt/ticketing-system') }}/loki"
+loki_image: "grafana/loki:3.3.2"
+loki_container_name: "loki"
+# Bound to localhost so it is only reachable through nginx (or Alloy on the same host)
+loki_bind_address: "127.0.0.1"
+loki_http_port: 3100
+loki_retention_period: "744h"
+# Loki runs as uid 10001 inside the container
+loki_uid: 10001
+loki_gid: 10001
+# Shared docker network so Grafana can reach Loki by container name
+monitoring_network: "monitoring"

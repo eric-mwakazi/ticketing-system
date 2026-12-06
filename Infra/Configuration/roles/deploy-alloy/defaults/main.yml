@@ -1,0 +1,10 @@
+---
+alloy_dir: "{{ WORK_DIR | default('/opt/ticketing-system') }}/alloy"
+alloy_image: "grafana/alloy:latest"
+alloy_container_name: "ticketing-alloy"
+# Label attached to every log line, to tell VMs apart in Loki
+alloy_instance_label: "{{ ansible_facts['hostname'] }}"
+# Alloy runs in a container and pushes through the host nginx (basic auth) at /loki/
+loki_push_url: "http://{{ ansible_facts['default_ipv4']['address'] }}/loki/api/v1/push"
+# Ignored by Loki while auth_enabled is false
+loki_org_id: "ticketing"

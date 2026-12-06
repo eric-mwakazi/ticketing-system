@@ -1,0 +1,97 @@
+---
+- name: Ensure shared docker network {{ monitoring_network }} exists
+  shell: docker network inspect {{ monitoring_network }} >/dev/null 2>&1 || docker network create {{ monitoring_network }}
+  register: loki_network
+  changed_when: loki_network.stdout | length > 0
+  become: yes
+
+- name: Create Loki directories
+  file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner | default('root') }}"
+    group: "{{ item.group | default('root') }}"
+    mode: "0755"
+  loop:
+    - { path: "{{ loki_dir }}" }
+  become: yes
+
+- name: Create Loki data directory with correct ownership and permissions
+  file:
+    path: "{{ loki_dir }}/data"
+    state: directory
+    owner: "{{ loki_uid }}"
+    group: "{{ loki_gid }}"
+    mode: "0755"
+    recurse: yes
+  become: yes
+
+- name: Copy Loki configuration
+  template:
+    src: loki-config.yml.j2
+    dest: "{{ loki_dir }}/loki-config.yml"
+    mode: "0644"
+  become: yes
+  register: loki_config
+
+- name: Copy Loki docker-compose file
+  template:
+    src: docker-compose.yml.j2
+    dest: "{{ loki_dir }}/docker-compose.yml"
+    mode: "0644"
+  become: yes
+  register: loki_compose
+
+- name: Start Loki
+  command: docker compose up -d
+  args:
+    chdir: "{{ loki_dir }}"
+  become: yes
+
+- name: Restart Loki if configuration changed
+  command: docker compose restart loki
+  args:
+    chdir: "{{ loki_dir }}"
+  when: loki_config.changed and not loki_compose.changed
+  become: yes
+
+- name: Ensure LOKI_USERNAME and LOKI_PASSWORD are defined
+  assert:
+    that:
+      - LOKI_USERNAME is defined
+      - LOKI_PASSWORD is defined
+    fail_msg: "LOKI_USERNAME and LOKI_PASSWORD must be set; nginx basic auth for /loki/ uses them."
+
+- name: Ensure /etc/nginx exists
+  file:
+    path: /etc/nginx
+    state: directory
+    mode: "0755"
+  become: yes
+
+# Fixed salt keeps the hash stable so the task is idempotent.
+- name: Create nginx basic auth file for Loki
+  copy:
+    dest: /etc/nginx/loki.htpasswd
+    content: "{{ LOKI_USERNAME }}:{{ LOKI_PASSWORD | password_hash('sha512', 'lokihtpasswd1234') }}\n"
+    owner: root
+    group: www-data
+    mode: "0640"
+  no_log: true
+  become: yes
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Wait for Loki to be ready
+  uri:
+    url: "http://{{ loki_bind_address }}:{{ loki_http_port }}/ready"
+    status_code: 200
+  register: loki_ready
+  retries: 12
+  delay: 5
+  until: loki_ready.status == 200
+  changed_when: false
+
+- name: Show Loki container status
+  command: docker ps --filter name={{ loki_container_name }}
+  become: yes
+  changed_when: false

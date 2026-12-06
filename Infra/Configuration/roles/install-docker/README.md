@@ -1,0 +1,3 @@
+Install Docker Role
+=====================
+This role is responsible for installing and preparing the Docker runtime on the target servers. It ensures that Docker is installed, configured, and ready to run containerized applications. The role includes tasks for installing Docker, configuring necessary settings, and verifying the installation to ensure that the target servers are ready for application deployment. It also handles the installation of Docker Compose, which is used to manage multi-container Docker applications

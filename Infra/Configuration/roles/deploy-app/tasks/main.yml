@@ -1,0 +1,90 @@
+---
+- name: Check backend env file exists on the controller
+  stat:
+    path: "{{ app_env_src }}"
+  delegate_to: localhost
+  become: no
+  register: app_env_stat
+
+- name: Fail if backend env file is missing
+  fail:
+    msg: "{{ app_env_src }} not found. Create it from be/.env.example or set app_env_src."
+  when: not app_env_stat.stat.exists
+
+- name: Create application directories
+  file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner | default('root') }}"
+    group: "{{ item.group | default('root') }}"
+    mode: "0755"
+  loop:
+    - { path: "{{ app_dir }}" }
+    - { path: "{{ app_dir }}/deployment-manifests" }
+    - { path: "{{ app_compose_dir }}" }
+    - { path: "{{ app_dir }}/be" }
+  become: yes
+
+# Equivalent to: mkdir -p ../be/uploads; chown -R 10001:10001; chmod -R 755
+# Fixes write permission errors on the bind mount (backend runs as uid 10001).
+- name: Create uploads directory with correct ownership and permissions
+  file:
+    path: "{{ app_dir }}/be/uploads"
+    state: directory
+    owner: "{{ app_uid }}"
+    group: "{{ app_gid }}"
+    mode: "0755"
+    recurse: yes
+  become: yes
+
+- name: Copy docker-compose.yaml for {{ app_environment }}
+  copy:
+    src: "{{ app_compose_src }}"
+    dest: "{{ app_compose_dir }}/docker-compose.yaml"
+    mode: "0644"
+  become: yes
+
+- name: Copy backend .env
+  copy:
+    src: "{{ app_env_src }}"
+    dest: "{{ app_dir }}/be/.env"
+    mode: "0600"
+  no_log: true
+  become: yes
+
+- name: Pull application images
+  command: docker compose pull
+  args:
+    chdir: "{{ app_compose_dir }}"
+  become: yes
+
+- name: Start application stack
+  command: docker compose up -d
+  args:
+    chdir: "{{ app_compose_dir }}"
+  become: yes
+
+- name: Wait for the backend health endpoint
+  uri:
+    url: http://127.0.0.1:8000/api/healthz
+    status_code: 200
+  register: app_health
+  retries: 12
+  delay: 5
+  until: app_health.status == 200
+  changed_when: false
+
+- name: Wait for the frontend
+  uri:
+    url: http://127.0.0.1:3000/
+    status_code: 200
+  register: app_fe
+  retries: 12
+  delay: 5
+  until: app_fe.status == 200
+  changed_when: false
+
+- name: Show application containers
+  command: docker ps --filter name=ticketing
+  become: yes
+  changed_when: false

@@ -1,0 +1,82 @@
+---
+- name: Ensure Grafana admin credentials are defined
+  assert:
+    that:
+      - GRAFANA_ADMIN_USER is defined
+      - GRAFANA_ADMIN_PASSWORD is defined
+    fail_msg: "GRAFANA_ADMIN_USER and GRAFANA_ADMIN_PASSWORD must be set (vars/secrets.yml)."
+
+- name: Ensure shared docker network {{ monitoring_network }} exists
+  shell: docker network inspect {{ monitoring_network }} >/dev/null 2>&1 || docker network create {{ monitoring_network }}
+  register: grafana_network
+  changed_when: grafana_network.stdout | length > 0
+  become: yes
+
+- name: Create Grafana directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ grafana_dir }}"
+    - "{{ grafana_dir }}/provisioning"
+    - "{{ grafana_dir }}/provisioning/datasources"
+  become: yes
+
+- name: Create Grafana data directory with correct ownership and permissions
+  file:
+    path: "{{ grafana_dir }}/data"
+    state: directory
+    owner: "{{ grafana_uid }}"
+    group: "{{ grafana_gid }}"
+    mode: "0755"
+    recurse: yes
+  become: yes
+
+- name: Write Grafana .env
+  template:
+    src: env.j2
+    dest: "{{ grafana_dir }}/.env"
+    mode: "0600"
+  no_log: true
+  become: yes
+  register: grafana_env
+
+- name: Provision Loki datasource
+  template:
+    src: loki-datasource.yml.j2
+    dest: "{{ grafana_dir }}/provisioning/datasources/loki.yml"
+    mode: "0644"
+  become: yes
+  register: grafana_datasource
+
+- name: Copy Grafana docker-compose file
+  template:
+    src: docker-compose.yml.j2
+    dest: "{{ grafana_dir }}/docker-compose.yml"
+    mode: "0644"
+  become: yes
+  register: grafana_compose
+
+- name: Start Grafana
+  command: docker compose up -d
+  args:
+    chdir: "{{ grafana_dir }}"
+  become: yes
+
+- name: Recreate Grafana if configuration changed
+  command: docker compose up -d --force-recreate
+  args:
+    chdir: "{{ grafana_dir }}"
+  when: (grafana_env.changed or grafana_datasource.changed) and not grafana_compose.changed
+  become: yes
+
+- name: Wait for Grafana to be healthy
+  uri:
+    url: "http://{{ grafana_bind_address }}:{{ grafana_http_port }}/grafana/api/health"
+    status_code: 200
+  register: grafana_health
+  retries: 12
+  delay: 5
+  until: grafana_health.status == 200
+  changed_when: false

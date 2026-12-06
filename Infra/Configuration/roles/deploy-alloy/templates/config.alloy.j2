@@ -1,0 +1,42 @@
+logging {
+  level  = "info"
+  format = "logfmt"
+}
+
+discovery.docker "linux" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "label_container_name" {
+  targets = discovery.docker.linux.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+}
+
+loki.source.docker "default" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.linux.targets
+  relabel_rules = discovery.relabel.label_container_name.rules
+  forward_to    = [loki.write.remote.receiver]
+  labels        = {
+    job      = "docker-logs",
+    instance = "{{ alloy_instance_label }}",
+  }
+}
+
+loki.write "remote" {
+  endpoint {
+    url = env("LOKI_URL")
+    basic_auth {
+      username = env("LOKI_USERNAME")
+      password = env("LOKI_PASSWORD")
+    }
+    headers = {
+      "X-Scope-OrgID" = env("LOKI_ORG_ID"),
+    }
+  }
+}

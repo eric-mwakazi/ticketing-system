@@ -1,0 +1,39 @@
+---
+- name: Install nginx
+  apt:
+    name: nginx
+    state: present
+    update_cache: yes
+  become: yes
+
+- name: Copy ticketing-system nginx site configuration
+  copy:
+    src: "{{ playbook_dir }}/templates/nginx/ticketing-system.conf"
+    dest: /etc/nginx/sites-available/ticketing-system.conf
+    mode: "0644"
+  become: yes
+
+- name: Enable ticketing-system site
+  file:
+    src: /etc/nginx/sites-available/ticketing-system.conf
+    dest: /etc/nginx/sites-enabled/ticketing-system.conf
+    state: link
+  become: yes
+
+- name: Remove default nginx site
+  file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  become: yes
+
+- name: Test nginx configuration
+  command: nginx -t
+  changed_when: false
+  become: yes
+
+- name: Ensure nginx is enabled and reloaded
+  service:
+    name: nginx
+    state: reloaded
+    enabled: yes
+  become: yes

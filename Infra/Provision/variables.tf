@@ -56,7 +56,8 @@ variable "bucket_name" {
 variable "force_destroy" {
   description = "Allow terraform destroy to delete the bucket even if it contains files."
   type        = bool
-  default     = false
+  # Set to true to allow deletion of non-empty S3 buckets during terraform destroy.
+  default     = true
 }
 
 variable "presign_expire_minutes" {
@@ -96,7 +97,8 @@ variable "create_app_access_key" {
 variable "noncurrent_version_days" {
   description = "Delete old object versions this many days after they are replaced or deleted."
   type        = number
-  default     = 30
+  default     = 1
+  # default     = 30
 }
 
 variable "access_log_retention_days" {

@@ -1,0 +1,30 @@
+---
+- name: Setup Ticketing System
+  hosts: configurevm
+  gather_facts: yes
+  vars_files:
+    # Holds LOKI_USERNAME and LOKI_PASSWORD. Copy vars/secrets.yml.example to vars/secrets.yml.
+    - "{{ playbook_dir }}/vars/secrets.yml"
+
+  pre_tasks:
+    - name: Update and upgrade apt packages
+      apt:
+        update_cache: yes
+        upgrade: dist
+      become: yes
+
+    - name: Install base packages
+      apt:
+        name:
+          - python3-pip
+          - curl
+        state: present
+      become: yes
+
+  roles:
+    - install-docker
+    - deploy-loki
+    - deploy-grafana
+    - deploy-app
+    - deploy-nginx
+    - deploy-alloy
