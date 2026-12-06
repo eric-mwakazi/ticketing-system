@@ -8,16 +8,12 @@ locals {
   ssh_allowed_cidr = "${trimspace(data.http.my_ip.response_body)}/32"
 }
 
-# Use the default VPC
-data "aws_vpc" "default" {
-  default = true
-}
-
-data "aws_subnets" "default" {
-  filter {
-    name   = "vpc-id"
-    values = [data.aws_vpc.default.id]
-  }
+# Network: the account's default VPC, managed here so that terraform apply
+# creates it when it is missing and terraform destroy deletes it with
+# everything in it (see default-vpc.tf). VPCs, subnets and internet gateways
+# cost nothing.
+data "aws_availability_zones" "available" {
+  state = "available"
 }
 
 # Latest Ubuntu 24.04 LTS AMI
@@ -40,7 +36,7 @@ data "aws_ami" "ubuntu" {
 resource "aws_security_group" "web_sg" {
   name        = "ticketing-web-sg"
   description = "Allow SSH and HTTP traffic"
-  vpc_id      = data.aws_vpc.default.id
+  vpc_id      = aws_default_vpc.default.id
 
   ingress {
     description = "SSH access from my IP"
@@ -68,13 +64,16 @@ resource "aws_security_group" "web_sg" {
   tags = {
     Name = "ticketing-web-sg"
   }
+
+  # Deleted before the VPC cleanup runs on destroy.
+  depends_on = [terraform_data.default_vpc_cleanup]
 }
 
 # EC2 instance
 resource "aws_instance" "web" {
   ami                    = data.aws_ami.ubuntu.id
   instance_type          = var.instance_type
-  subnet_id              = data.aws_subnets.default.ids[0]
+  subnet_id              = aws_default_subnet.web.id
   key_name               = aws_key_pair.web.key_name
   vpc_security_group_ids = [aws_security_group.web_sg.id]
 
@@ -110,19 +109,15 @@ resource "aws_instance" "web" {
     Name        = "ticketing-web-server"
     Environment = var.environment
   }
-
-  # The subnet gives the instance a public IP at launch, so AWS reports true
-  # while this file says false. Without this, Terraform wants to replace the
-  # instance (and lose its disk). The Elastic IP below is the address used.
-  lifecycle {
-    ignore_changes = [associate_public_ip_address]
-  }
 }
 
 
 # Allocate a static Elastic IP
 resource "aws_eip" "web" {
   domain = "vpc"
+
+  # Released before the internet gateway is removed on destroy.
+  depends_on = [terraform_data.default_vpc_cleanup]
 
   tags = {
     Name = "ticketing-web-eip"
