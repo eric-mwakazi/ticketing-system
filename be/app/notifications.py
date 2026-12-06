@@ -6,6 +6,8 @@ reports was saved.
 | Event                      | Notified                                       |
 | -------------------------- | ---------------------------------------------- |
 | New ticket                 | all admins (except the creator)                |
+| New ticket, given straight | the assignee ("to you"); other admins as usual |
+| to someone by its creator  |                                                |
 | Assigned or reassigned     | the creator, and the assignee                  |
 | Status changed             | the creator and the assignee                   |
 | Ticket closed (by creator) | the assignee                                   |
@@ -75,15 +77,36 @@ def _notify(
         )
 
 
-def new_ticket(db: Session, ticket: Ticket, creator: User) -> None:
+def new_ticket(
+    db: Session,
+    ticket: Ticket,
+    creator: User,
+    assignee: User | None = None,
+) -> None:
+    """Tell the admins. If the creator gave it to someone, tell them too."""
+    title = _short(ticket.title)
+    admins = _admin_ids(db)
+    if assignee is not None:
+        # The assignee gets the more specific message below, not this one.
+        admins -= {assignee.id}
     _notify(
         db,
         ticket,
         NotificationType.NEW_TICKET,
-        f'{creator.name} filed ticket #{ticket.id}: "{_short(ticket.title)}"',
-        _admin_ids(db),
+        f'{creator.name} filed ticket #{ticket.id}: "{title}"',
+        admins,
         creator.id,
     )
+    if assignee is not None:
+        _notify(
+            db,
+            ticket,
+            NotificationType.ASSIGNED_TO_YOU,
+            f"{creator.name} filed ticket #{ticket.id} and assigned it to "
+            f'you: "{title}"',
+            {assignee.id},
+            creator.id,
+        )
 
 
 def assigned(

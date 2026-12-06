@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { listAssignable, type Assignable } from "../api/directory";
 import { uploadFile } from "../api/files";
 import { ApiError } from "../api/client";
 import { createTicket } from "../api/tickets";
@@ -8,6 +9,7 @@ import { Alert } from "../components/Alert";
 import { Button } from "../components/Button";
 import { FileDropzone } from "../components/FileDropzone";
 import { Stepper } from "../components/Stepper";
+import { SelectField } from "../components/SelectField";
 import { TextAreaField } from "../components/TextAreaField";
 import { TextField } from "../components/TextField";
 import { formatSize, MAX_FILES, validateFile } from "../lib/files";
@@ -40,6 +42,9 @@ export function NewTicketPage() {
   const [step, setStep] = useState(0);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [people, setPeople] = useState<Assignable[]>([]);
+  // "" means: not sure, let an admin decide (the ticket stays pending).
+  const [assignedTo, setAssignedTo] = useState("");
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [files, setFiles] = useState<Attachment[]>([]);
   const [fileProblems, setFileProblems] = useState<string[]>([]);
@@ -61,6 +66,27 @@ export function NewTicketPage() {
     }
     headingRef.current?.focus();
   }, [step]);
+
+  // The list is a convenience: if it fails the ticket can still be sent
+  // without choosing anyone.
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    listAssignable(token)
+      .then((list) => {
+        if (!cancelled) setPeople(list);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  const chosen = people.find((p) => String(p.id) === assignedTo);
+  const personOptions = people.map((p) => ({
+    value: p.id,
+    label: p.role === "admin" ? `${p.name} (admin)` : p.name,
+  }));
 
   const uploading = files.some((f) => f.status === "uploading");
   const failed = files.filter((f) => f.status === "error");
@@ -150,11 +176,14 @@ export function NewTicketPage() {
         title: title.trim(),
         description: description.trim(),
         attachments: uploaded.flatMap((f) => (f.url ? [f.url] : [])),
+        ...(chosen ? { assigned_to_id: chosen.id } : {}),
       });
       navigate("/", {
         replace: true,
         state: {
-          notice: `Ticket #${ticket.id} is created. An admin will assign it to a team shortly.`,
+          notice: chosen
+            ? `Ticket #${ticket.id} is created and assigned to ${chosen.name}.`
+            : `Ticket #${ticket.id} is created. An admin will assign it to a team shortly.`,
         },
       });
     } catch (error) {
@@ -218,6 +247,17 @@ export function NewTicketPage() {
               hint="What happened, what you expected, and anything you tried."
               error={errors.description}
             />
+            {personOptions.length > 0 && (
+              <SelectField
+                label="Assign to (optional)"
+                name="assigned-to"
+                value={assignedTo}
+                placeholder="Not sure? Let an admin decide"
+                options={personOptions}
+                onChange={(event) => setAssignedTo(event.target.value)}
+                hint="Pick the person who should handle it, or an admin if you are unsure. Admins are listed first."
+              />
+            )}
             <div className="wizard__actions">
               <Link to="/" className="btn btn--outline">
                 Cancel
@@ -352,6 +392,10 @@ export function NewTicketPage() {
                 <dd className="summary__text">{description.trim()}</dd>
               </div>
               <div className="summary__row">
+                <dt>Assigned to</dt>
+                <dd>{chosen ? chosen.name : "An admin will decide"}</dd>
+              </div>
+              <div className="summary__row">
                 <dt>Files</dt>
                 <dd>
                   {uploaded.length === 0 ? (
@@ -372,8 +416,18 @@ export function NewTicketPage() {
               </div>
             </dl>
             <p className="field__hint">
-              Your ticket starts as <strong>Pending</strong>. An admin will
-              assign it to a team and a person.
+              {chosen ? (
+                <>
+                  Your ticket goes straight to <strong>{chosen.name}</strong>{" "}
+                  and starts as <strong>To do</strong>. An admin can still move
+                  it to a team.
+                </>
+              ) : (
+                <>
+                  Your ticket starts as <strong>Pending</strong>. An admin will
+                  assign it to a team and a person.
+                </>
+              )}
             </p>
 
             <div className="wizard__actions">

@@ -174,6 +174,30 @@ def list_users(
     )
 
 
+@router.get("/assignable")
+def list_assignable(
+    user: CurrentUser,
+    db: DbSession,
+    limit: Annotated[int, Query(ge=1, le=500)] = 200,
+) -> dict[str, Any]:
+    """Who anyone can hand a new ticket to: active users except yourself.
+
+    Only id, name and role are shown (no email), admins first.
+    """
+    rows = db.scalars(
+        select(User)
+        .where(User.is_active.is_(True), User.id != user.id)
+        .order_by(User.role != UserRole.ADMIN.value, User.name, User.id)
+        .limit(limit)
+    )
+    return utils.resp(
+        status.HTTP_200_OK,
+        "success",
+        "assignable users",
+        {"users": [{"id": u.id, "name": u.name, "role": u.role} for u in rows]},
+    )
+
+
 @router.post("/getuserbyemail")
 def get_user_by_email(
     body: EmailLookupRequest, _: AdminUser, db: DbSession
