@@ -1,7 +1,7 @@
 
 services:
   backend:
-    image: mwakazi/ticketing-system:be-release-538cf12f1062eeea7e783ce466c7824e25968739
+    image: mwakazi/ticketing-system:be-release-9dacb993ba5dfb28be687a84ae6c0586ea793bd6
     container_name: ticketing-backend
     restart: unless-stopped
     ports:
