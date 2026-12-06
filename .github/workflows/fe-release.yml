@@ -8,6 +8,7 @@ on:
       - "fe/**"
       - ".github/workflows/fe-release.yml"
 
+
 concurrency:
   group: fe-release
   cancel-in-progress: false
