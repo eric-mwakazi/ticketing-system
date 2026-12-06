@@ -127,3 +127,54 @@ Used the AWS CLI to upload, list, retrieve and delete files. Verified that the b
 ### Challenges
 
 Ensuring the S3 configuration followed security best practices. I used AI to audit my Terraform configuration and identify security settings I might have missed. This helped me review bucket permissions, public access restrictions, encryption, versioning, HTTPS enforcement and IAM least-privilege policies. I also configured backend authentication through the standard AWS credential chain using short-lived credentials obtained through `aws login`.
+## Task 5: CI/CD Pipeline
+
+### What I built
+
+Implemented GitHub Actions workflows to test, build and deploy the ticketing system to the AWS EC2 instance from Task 3.
+
+- Backend and frontend workflows run quality checks and tests.
+- Docker images are built and pushed to Docker Hub with commit SHA tags.
+- A manifest workflow updates the correct deployment Compose file.
+- AWS Systems Manager (SSM) deploys the updated images to EC2 without SSH access or permanent AWS credentials.
+
+### Deployment workflow
+
+- `main` deploys to production (`prod`).
+- `release` deploys to UAT (`uat`).
+- Image tags use the service, environment and commit SHA.
+- Previous and latest image versions are recorded in `prod_images_trucker.yaml` for rollback.
+- The deployment workflow verifies the source branch matches the target environment before updating the manifest.
+
+### Cloud integration
+
+| AWS service | Purpose |
+|---|---|
+| IAM OIDC | Allows GitHub Actions to assume an AWS role using short-lived credentials. |
+| Systems Manager | Executes deployment commands on EC2 without SSH. |
+| EC2 IAM role | Allows the instance to receive SSM commands. |
+| SSM Parameter Store | Stores application configuration. |
+| S3 | Stores ticket attachments. |
+| EC2 and Elastic IP | Hosts the deployed application. |
+
+Terraform manages the AWS deployment roles and permissions in `Infra/Provision/ssm-deploy.tf`. Ansible configures the server, Docker, Nginx and monitoring services.
+
+### Verification
+
+- Verified that a merge to `release` triggered the build and image push.
+- Confirmed the manifest workflow updated the UAT Compose file and committed the new image tag.
+- Checked the AWS IAM role and its trust policy using the AWS CLI.
+
+### Challenges
+
+- **Dispatch permissions:** Fixed a GitHub token permission issue by granting repository Contents read and write access.
+- **Branch handling:** Corrected the workflow to use the branch provided by the dispatch instead of assuming `master`.
+- **Branch protection:** Configured the workflow to use a token owner with permission to bypass the branch protection rule.
+- **OIDC authentication:** Fixed an incorrect `sub` claim in the Terraform trust policy after checking the live IAM role.
+- **Service detection:** Explicitly passed the service name because both images use the same Docker Hub repository.
+
+### How AI was used
+
+I used Kiro to generate and extend the GitHub Actions workflows and Terraform configuration for AWS OIDC, IAM permissions and SSM deployment.
+
+I chose the deployment architecture, reviewed the generated configuration, ran the workflows and used the resulting error logs to troubleshoot issues. AI helped identify and resolve the GitHub token permission and OIDC trust policy problems.
