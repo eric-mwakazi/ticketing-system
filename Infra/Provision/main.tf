@@ -39,13 +39,13 @@ data "aws_ami" "ubuntu" {
 # Security group
 resource "aws_security_group" "web_sg" {
   name        = "ticketing-web-sg"
-  description = "Allow custom SSH port and HTTP traffic"
+  description = "Allow SSH and HTTP traffic"
   vpc_id      = data.aws_vpc.default.id
 
   ingress {
-    description = "Custom SSH port ${var.ssh_custom_port} access"
-    from_port   = var.ssh_custom_port
-    to_port     = var.ssh_custom_port
+    description = "SSH access from my IP"
+    from_port   = 22
+    to_port     = 22
     protocol    = "tcp"
     cidr_blocks = [local.ssh_allowed_cidr]
   }
@@ -72,12 +72,16 @@ resource "aws_security_group" "web_sg" {
 
 # EC2 instance
 resource "aws_instance" "web" {
-  ami                         = data.aws_ami.ubuntu.id
-  instance_type               = var.instance_type
-  subnet_id                   = data.aws_subnets.default.ids[0]
-  key_name                    = aws_key_pair.web.key_name
-  vpc_security_group_ids      = [aws_security_group.web_sg.id]
-  associate_public_ip_address = true
+  ami                    = data.aws_ami.ubuntu.id
+  instance_type          = var.instance_type
+  subnet_id              = data.aws_subnets.default.ids[0]
+  key_name               = aws_key_pair.web.key_name
+  vpc_security_group_ids = [aws_security_group.web_sg.id]
+
+  associate_public_ip_address = false
+
+  # Attach IAM role to EC2
+  iam_instance_profile = aws_iam_instance_profile.web.name
 
   user_data = file("${path.module}/user-data.sh")
 
@@ -91,20 +95,35 @@ resource "aws_instance" "web" {
   metadata_options {
     http_endpoint = "enabled"
     http_tokens   = "required"
+
+    # Needed if Docker bridge containers must retrieve
+    # temporary credentials through EC2 instance metadata.
+    http_put_response_hop_limit = 2
   }
 
+  # Ensure the IAM role and policy attachment are created before the EC2 instance
+  depends_on = [
+    aws_iam_role_policy_attachment.web_storage,
+    aws_iam_instance_profile.web
+  ]
   tags = {
     Name        = "ticketing-web-server"
-    Environment = "assessment"
+    Environment = var.environment
   }
 }
 
-# Static public IP
+
+# Allocate a static Elastic IP
 resource "aws_eip" "web" {
-  domain   = "vpc"
-  instance = aws_instance.web.id
+  domain = "vpc"
 
   tags = {
     Name = "ticketing-web-eip"
   }
+}
+
+# Associate Elastic IP with EC2
+resource "aws_eip_association" "web" {
+  instance_id   = aws_instance.web.id
+  allocation_id = aws_eip.web.id
 }

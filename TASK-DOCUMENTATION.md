@@ -4,126 +4,83 @@
 **Repository:** https://github.com/eric-mwakazi/ticketing-system
 
 ## Task 1: Version Control Integration
-**Time spent:** 16 hours (11 backend, 5 frontend)  
+
 ### What I built
 
-A ticketing system where users submit tickets with attachments, admins assign tickets to team members, manage users and roles, and track ticket status and comments.
+Developed a ticketing system where users can submit tickets with attachments, admins assign tickets to team members, manage users and roles, and track ticket status and comments.
 
 **Stack:**
 - Backend: FastAPI, Python 3.12, SQLAlchemy.
 - Frontend: React.
-- Database: SQLite locally, PostgreSQL supported.
+- Database: SQLite locally, with PostgreSQL support.
 - Infrastructure: Terraform, AWS S3, SSM Parameter Store.
 - Deployment: Docker Compose.
 
-### Storage and secrets
-
-File storage supports two modes through `USE_AWS_S3_AND_SSMs`:
-- **Enabled:** Attachments stored in S3, configuration retrieved from SSM, files accessed through presigned URLs.
-- **Disabled:** Attachments stored locally and served from `/files/`, without AWS dependencies.
-
-Local secrets use `.env`; cloud secrets use SSM Parameter Store and an EC2 IAM role. `.env`, Terraform state and variable files are excluded from Git.
-
 ### Repository and workflow
 
-- GitHub repository initialized and connected over SSH.
-- Default branch: `release`.
-- Feature branches merged through numbered pull requests.
-- Conventional commit messages (`feat(be):`, `feat(fe):`, `ci:`, `chore:`).
-- Branch protection: `main` requires 3 approvals; `release` requires 1. Repository administrators have a bypass.
-- Separate `.gitignore` files exclude secrets, virtual environments, caches, uploads and Terraform artifacts.
-- GitHub Actions run backend/frontend linting, type checks and tests before building and pushing Docker images to Docker Hub.
+- Initialized and connected the GitHub repository over SSH.
+- Used `release` as the default branch.
+- Managed development through feature branches and numbered pull requests.
+- Followed Conventional Commits.
+- Configured branch protection: 3 approvals for `main` and 1 for `release`, with an administrator bypass.
+- Added `.gitignore` rules to exclude secrets, virtual environments, caches, uploads and Terraform artifacts.
+- Configured GitHub Actions to run linting, type checks and tests before building and pushing Docker images to Docker Hub.
 
-**Code quality:**
-- Backend: Ruff formatting/linting and strict mypy.
-- Frontend: ESLint.
+### Storage and secrets
 
-### AI usage and engineering decisions
+Implemented configurable local and AWS S3 storage. When enabled, attachments are stored in S3, configuration is retrieved from SSM Parameter Store, and files are accessed through presigned URLs. When disabled, files are stored locally and served from `/files/`.
 
-I used Kiro to generate most application code, including backend endpoints, models, frontend components and workflow YAML.
-
-I made the architectural decisions, including:
-- FastAPI for its automatic Swagger API documentation.
-- JWT authentication through a custom `skey` header.
-- JSON request bodies for application data.
-- A configurable local/S3 storage strategy.
-- In-app notifications instead of email.
-- Admin-managed password resets instead of self-service email resets.
-
-Notifications are written in the same database transaction as ticket changes. The frontend polls for updates while the browser tab is visible.
-
-Password resets invalidate existing sessions using `token_version`. Self-service resets and forced password changes remain future improvements.
-
-I reviewed and tested generated code and ran quality checks before merging.
+Local development uses `.env` files, while cloud deployments use SSM Parameter Store and an EC2 IAM role.
 
 ### Challenges
 
 - **Storage portability:** Supporting local disk and S3 storage without maintaining separate application implementations.
 - **Dependency management:** Keeping `pyproject.toml` and `requirements.txt` consistent across Docker and Vercel deployments proved challenging.
 
+### How AI was used
+
+I used Kiro to generate most of the application code, including backend endpoints, database models, frontend components and GitHub Actions workflow YAML.
+
+I made the main architectural decisions, including the technology stack, authentication approach, storage strategy, notification handling and password reset design. I reviewed, tested and refined the generated code, and ran quality checks before merging changes.
+
+AI accelerated implementation, but I remained responsible for reviewing the output and validating that the application worked as expected.
+
+### Code quality
+
+- Backend: Ruff formatting and linting, strict mypy checks.
+- Frontend: ESLint.
+- GitHub Actions: Automated checks before image builds and pushes.
+
+### Time spent
+
+About 16 hours (11 hours backend, 5 hours frontend).
+
 ## Task 2: Containerization with Docker
 
 ### What I built
-Two images, one per service, tagged under `mwakazi/ticketing-system`.
 
-- **Backend** (`be/Dockerfile`): `python:3.12-slim`, dependencies from
-  `requirements.txt`, runs `uvicorn` on port 8000 as a non-root user
-  (`appuser`, UID 10001). It has a healthcheck on `/api/healthz`.
-  Local uploads go to `/data/uploads`.
-- **Frontend** (`fe/Dockerfile`): multi-stage. Node 22 builds the app,
-  then nginx serves the static files and forwards `/api` to the backend
-  (`BACKEND_URL`, default `http://backend:8000`).
-- **Compose** (`deployment-manifests/docker-compose.yaml`): runs both on
-  one bridge network. The backend is on port 8000, the frontend on host
-  port 3000 (container port 80). The frontend `depends_on` the backend,
-  so the backend starts first. The backend reads its settings from
-  `be/.env`.
+Containerized the ticketing system using separate Docker images for the frontend and backend.
 
-### Build commands
-Backend:
+- **Backend:** Python 3.12 slim image, runs FastAPI with Uvicorn as a non-root user (UID 10001), with a health check on `/api/healthz`.
+- **Frontend:** Multi-stage build using Node 22 and Nginx to serve the static application and proxy `/api` requests to the backend.
+- **Docker Compose:** Runs both services on a shared bridge network, exposing the frontend on port 3000 and the backend on port 8000.
 
-```bash
-docker build -t mwakazi/ticketing-system:be-release --no-cache .
-```
+### Build and deployment
 
-Frontend, with build arguments:
+Built separate frontend and backend images tagged under `mwakazi/ticketing-system`. Used Docker Compose to start and connect both services.
 
-```bash
-docker build \
-  -t mwakazi/ticketing-system:fe-release \
-  --build-arg VITE_PROXY_TARGET=http://backend:8000 \
-  --build-arg VITE_PORT=3000 \
-  --no-cache .
-```
-
-`--no-cache` forces a clean build so no stale layer is reused.
+Used `--no-cache` during builds to ensure a clean build without reusing cached layers.
 
 ### Challenges
-- **Write permission on the uploads mount:** the backend runs as UID
-  10001, not root, so it could not write to the bind-mounted
-  `be/uploads` folder, which the host user owned. I fixed it by
-  creating the folder and giving UID 10001 ownership:
 
-  ```bash
-  sudo mkdir -p ../be/uploads
-  sudo chown -R 10001:10001 ../be/uploads
-  sudo chmod -R 755 ../be/uploads
-  ```
+The backend runs as a non-root user (UID 10001), so it initially could not write to the host-mounted uploads directory. I resolved this by creating the directory and assigning ownership to UID 10001, allowing uploads while keeping the container running as a non-root user.
 
-  I kept the non-root user and fixed the mount instead of running as
-  root. `755` gives the owner write access and everyone else read-only.
-- **Frontend depends on backend:** the frontend proxies `/api` to the
-  backend by service name over the compose network, so it needs the
-  backend running.
-
-### Time spent
-About 1 hour to set up and test the containers.
+I also configured the frontend to proxy API requests to the backend using its Compose service name over the shared network.
 
 ### How AI was used
-AI helped with the Dockerfile, which I could not get to build because
-of tab and indentation problems. It also helped me work out which
-permissions the uploads mount needed so the non-root backend could
-write to it.
+
+I used AI to help review the Dockerfiles and Docker Compose configuration, understand multi-stage builds, and troubleshoot container issues. It helped me identify the uploads directory permission problem and understand how to resolve it without running the backend as root. I reviewed and tested the suggested changes.
+
 
 ## Task 3: Cloud Infrastructure
 
@@ -149,55 +106,24 @@ automatically configured the web server during startup.
 - Confirmed Nginx was running.
 - Accessed the customized landing page through the public IP.
 - Verified security group and UFW firewall rules.
+### Challenge: Public IP connectivity
+During EC2 provisioning, I could not log in to the instance using the public IP Terraform provided. I used AI to investigate the issue, which highlighted that the assigned IP address was unusual and not globally routable. The issue was caused by relying on automatic public IP assignment. I resolved it by allocating an Elastic IP and updating Terraform to manage it explicitly using the `aws_eip` resource and `aws_eip_association`. After applying the changes, I received a new public IP and successfully logged in to the instance.
 
-## Task 4: Cloud storage and networking
-
+## Task 4: Cloud Storage and Networking
 ### What I built
-I created the S3 storage with Terraform (`Infra/Provision/s3.tf`,
-`iam.tf`, `ssm.tf`) and applied it to AWS.
+Provisioned secure AWS S3 storage using Terraform.
+- Private attachments bucket with all public access blocked.
+- SSE-S3 encryption and bucket versioning.
+- HTTPS-only access enforced through bucket policy.
+- Separate private bucket for access logs.
+- Lifecycle rules for old object versions and incomplete uploads.
+- IAM policies restricting backend access to required S3 and SSM actions.
+- SSM Parameter Store for securely storing bucket configuration.
 
-- **Attachments bucket:** private. All four public access settings are
-  blocked, ACLs are disabled (`BucketOwnerEnforced`), and objects are
-  encrypted at rest with SSE-S3 (no KMS cost).
-- **HTTPS only:** a bucket policy denies any request that does not use
-  TLS (`aws:SecureTransport`).
-- **Versioning:** on, so an accidental delete or overwrite can be
-  undone. A lifecycle rule expires old versions and cleans up unfinished
-  multipart uploads so storage does not grow forever.
-- **Access logs:** delivered to a second private, encrypted bucket
-  (`<bucket>-logs`) and kept for a limited time.
-- **Access control for the app:** an IAM policy gives the backend only
-  `s3:PutObject` and `s3:GetObject` on the bucket, and
-  `ssm:GetParameters` on its own parameter path. Files are read through
-  short-lived presigned URLs, never through a public link.
-- **Settings:** the bucket name and region are stored in SSM Parameter
-  Store as SecureString, and the backend reads them at startup.
+### Storage operations
 
-### Upload and retrieval with the AWS CLI
-I used the AWS CLI to upload a file to the bucket, retrieve it, and
-delete it. After that I removed everything with `terraform destroy`, so
-no resources keep running or billing.
-
-TODO: paste the exact commands and their output. For example:
-`aws s3 cp <file> s3://<bucket>/`, `aws s3 ls s3://<bucket>/`,
-`aws s3 cp s3://<bucket>/<file> .`, `aws s3 rm s3://<bucket>/<file>`.
+Used the AWS CLI to upload, list, retrieve and delete files. Verified that the backend could access S3 using short-lived AWS credentials without storing permanent access keys in the repository.
 
 ### Challenges
-Getting the backend to talk to S3 without putting access keys in the
-code or in `.env`. The backend uses the standard AWS credential chain,
-so I logged in with `aws login`, which uses my browser session and
-issues short-lived credentials. I exported them into the terminal that
-ran the backend server. The backend authenticated to AWS with that session, and no keys were stored in the
-repo or in config files. On a server the same chain picks up the
-instance's IAM role.
 
-### Time spent
-4 hours for all of Task 4, including getting the backend authenticated.
-
-### How AI was used
-AI helped make sure the S3 buckets had the correct policies applied. I
-also used it to audit the Terraform code against best practices so the
-storage ended up secure.
-TODO: name one thing the audit changed or caught. The `checkov:skip`
-comments in `s3.tf` show you ran a scanner, so say which findings you
-accepted and why (for example SSE-S3 instead of KMS to avoid cost).
+Ensuring the S3 configuration followed security best practices. I used AI to audit my Terraform configuration and identify security settings I might have missed. This helped me review bucket permissions, public access restrictions, encryption, versioning, HTTPS enforcement and IAM least-privilege policies. I also configured backend authentication through the standard AWS credential chain using short-lived credentials obtained through `aws login`.

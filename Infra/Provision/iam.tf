@@ -7,13 +7,13 @@
 data "aws_iam_policy_document" "app" {
   statement {
     sid       = "AttachmentObjects"
-    actions   = ["s3:PutObject", "s3:GetObject"]
+    actions   = ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"]
     resources = ["${aws_s3_bucket.attachments.arn}/*"]
   }
 
   statement {
     sid       = "ReadAppSettings"
-    actions   = ["ssm:GetParameters"]
+    actions   = ["ssm:GetParameters", "ssm:GetParameter"]
     resources = ["arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter${local.ssm_prefix}/*"]
   }
 }

@@ -38,8 +38,13 @@ resource "aws_key_pair" "web" {
 
 # Save the generated private key only when creating a new one
 resource "local_sensitive_file" "private_key" {
-  count           = local.ssh_key_exists ? 0 : 1
+  count = local.ssh_key_exists ? 0 : 1
+
   content         = tls_private_key.ssh[0].private_key_pem
   filename        = local.expanded_ssh_key_path
   file_permission = "0600"
+
+  depends_on = [
+    aws_key_pair.web
+  ]
 }

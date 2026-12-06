@@ -1,27 +1,35 @@
-
 #!/bin/bash
-set -euo pipefail
+set -euxo pipefail
 
 apt-get update -y
-apt-get install -y nginx ufw
+apt-get install -y nginx ufw openssh-server
+
+# Configure SSH security
+SSHD_CONFIG="/etc/ssh/sshd_config"
+
+# Disable root login and password authentication
+sed -i \
+  -e 's/^#\?PermitRootLogin.*/PermitRootLogin no/' \
+  -e 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' \
+  -e 's/^#\?PubkeyAuthentication.*/PubkeyAuthentication yes/' \
+  -e 's/^#\?MaxAuthTries.*/MaxAuthTries 3/' \
+  "$SSHD_CONFIG"
+
+# Validate SSH configuration before proceeding
+sshd -t
 
 # Configure firewall
-# Change SSH port
-sed -i 's/^#Port 22/Port 2368/' /etc/ssh/sshd_config
-sed -i 's/^Port 22/Port 2368/' /etc/ssh/sshd_config
-# Restart SSH
-systemctl restart ssh
-
-# Allow custom SSH port through UFW
-ufw allow 2368/tcp
-# Allow web port through UFW
 ufw default deny incoming
 ufw default allow outgoing
-ufw allow 'Nginx Full'
-# Enable UFW with the configured rules
+
+# Allow SSH and HTTP
+ufw allow 22/tcp
+ufw allow 80/tcp
+
+# Enable firewall
 ufw --force enable
 
-# Custom landing page
+# Create landing page
 cat > /var/www/html/index.html <<'EOF'
 <!DOCTYPE html>
 <html>
@@ -36,5 +44,5 @@ cat > /var/www/html/index.html <<'EOF'
 </html>
 EOF
 
-systemctl enable nginx
+systemctl enable --now nginx
 systemctl restart nginx
