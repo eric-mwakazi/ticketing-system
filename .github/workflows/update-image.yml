@@ -197,15 +197,17 @@ jobs:
           APP_ENV="$(basename "$(dirname "$FILE")")"
           COMPOSE_B64="$(base64 -w0 "$FILE")"
 
-          # Commands run as root on the VM: write the updated compose file,
-          # then pull and restart only the service that changed.
+          # Commands run as root on the VM through /bin/sh (dash on Ubuntu), so
+          # bash-only options such as "set -o pipefail" are not available.
+          # They write the updated compose file, then pull and restart only the
+          # service that changed.
           jq -n \
             --arg dir "$APP_DIR/deployment-manifests/$APP_ENV" \
             --arg env "$APP_ENV" \
             --arg b64 "$COMPOSE_B64" \
             --arg svc "$SERVICE" \
             '{commands: [
-              "set -euo pipefail",
+              "set -eu",
               "DIR=\"\($dir)\"",
               "if [ ! -d \"$DIR\" ]; then echo \"Environment \($env) is not deployed on this VM, skipping\"; exit 0; fi",
               "echo \"\($b64)\" | base64 -d > \"$DIR/docker-compose.yaml.new\"",

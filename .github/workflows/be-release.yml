@@ -7,7 +7,6 @@ on:
     paths:
       - "be/**"
       - ".github/workflows/be-release.yml"
-
 concurrency:
   group: be-release
   cancel-in-progress: false
