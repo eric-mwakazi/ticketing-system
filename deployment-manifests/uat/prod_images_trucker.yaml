@@ -3,4 +3,4 @@ deployment_manifests_uat_docker_compose_yaml_frontend:
   latest: mwakazi/ticketing-system:fe-release-d81ab4d29f4b934c07722ba8fac3c7ccdf1b1736
 deployment_manifests_uat_docker_compose_yaml_backend:
   previous: "mwakazi/ticketing-system:be-release-280b37f1fa85d751cfaacac50b6beca135ce9706"
-  latest: mwakazi/ticketing-system:be-release-280b37f1fa85d751cfaacac50b6beca135ce9706
+  latest: mwakazi/ticketing-system:be-release-d81ab4d29f4b934c07722ba8fac3c7ccdf1b1736
