@@ -1,0 +1,19 @@
+services:
+  alloy:
+    image: {{ alloy_image }}
+    container_name: {{ alloy_container_name }}
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - ./config.alloy:/etc/alloy/config.alloy:ro
+      - ./data:/var/lib/alloy/data
+    environment:
+      - LOKI_URL=${LOKI_URL}
+      - LOKI_USERNAME=${LOKI_USERNAME}
+      - LOKI_PASSWORD=${LOKI_PASSWORD}
+      - LOKI_ORG_ID=${LOKI_ORG_ID}
+    command: >
+      run
+      --storage.path=/var/lib/alloy/data
+      /etc/alloy/config.alloy

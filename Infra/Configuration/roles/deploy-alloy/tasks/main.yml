@@ -1,0 +1,65 @@
+---
+- name: Ensure LOKI_USERNAME and LOKI_PASSWORD are defined
+  assert:
+    that:
+      - LOKI_USERNAME is defined
+      - LOKI_PASSWORD is defined
+    fail_msg: "LOKI_USERNAME and LOKI_PASSWORD must be set (vars/secrets.yml)."
+
+- name: Create Alloy directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ alloy_dir }}"
+    - "{{ alloy_dir }}/data"
+  become: yes
+
+- name: Write Alloy .env
+  template:
+    src: env.j2
+    dest: "{{ alloy_dir }}/.env"
+    mode: "0600"
+  no_log: true
+  become: yes
+  register: alloy_env
+
+- name: Copy Alloy configuration
+  template:
+    src: config.alloy.j2
+    dest: "{{ alloy_dir }}/config.alloy"
+    mode: "0644"
+  become: yes
+  register: alloy_config
+
+- name: Copy Alloy docker-compose file
+  template:
+    src: docker-compose.yml.j2
+    dest: "{{ alloy_dir }}/docker-compose.yml"
+    mode: "0644"
+  become: yes
+  register: alloy_compose
+
+- name: Start Alloy
+  command: docker compose up -d
+  args:
+    chdir: "{{ alloy_dir }}"
+  become: yes
+
+- name: Restart Alloy if configuration changed
+  command: docker compose up -d --force-recreate
+  args:
+    chdir: "{{ alloy_dir }}"
+  when: (alloy_env.changed or alloy_config.changed) and not alloy_compose.changed
+  become: yes
+
+- name: Check Alloy container is running
+  command: docker ps --filter name={{ alloy_container_name }} --filter status=running -q
+  register: alloy_running
+  failed_when: alloy_running.stdout | trim == ''
+  changed_when: false
+  retries: 6
+  delay: 5
+  until: alloy_running.stdout | trim != ''
+  become: yes

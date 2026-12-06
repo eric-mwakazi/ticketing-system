@@ -1,0 +1,13 @@
+---
+grafana_dir: "{{ WORK_DIR | default('/opt/ticketing-system') }}/grafana"
+grafana_image: "grafana/grafana:11.4.0"
+grafana_container_name: "ticketing-grafana"
+# Host port is 3001 because the frontend uses 3000. Localhost only; nginx exposes it at /grafana/.
+grafana_bind_address: "127.0.0.1"
+grafana_http_port: 3001
+# Grafana runs as uid 472 inside the container
+grafana_uid: 472
+grafana_gid: 472
+# Shared docker network with Loki, so Grafana reaches Loki by container name
+monitoring_network: "monitoring"
+grafana_loki_url: "http://{{ loki_container_name | default('loki') }}:3100"

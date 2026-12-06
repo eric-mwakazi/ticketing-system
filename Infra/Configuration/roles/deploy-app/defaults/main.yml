@@ -1,0 +1,15 @@
+---
+app_dir: "{{ WORK_DIR | default('/opt/ticketing-system') }}"
+# Which manifest to deploy: "uat" (release branch images) or "prod" (main branch images)
+app_environment: "uat"
+# The compose file uses ../../be/.env and ../../be/uploads, so the VM mirrors the repo layout:
+#   <app_dir>/deployment-manifests/<env>/docker-compose.yaml
+#   <app_dir>/be/.env
+#   <app_dir>/be/uploads
+app_compose_src: "{{ playbook_dir }}/../../deployment-manifests/{{ app_environment }}/docker-compose.yaml"
+app_compose_dir: "{{ app_dir }}/deployment-manifests/{{ app_environment }}"
+# Backend env file on the Ansible controller. It is gitignored; create it from be/.env.example.
+app_env_src: "{{ playbook_dir }}/../../be/.env"
+# Backend container runs as uid 10001
+app_uid: 10001
+app_gid: 10001

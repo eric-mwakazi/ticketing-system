@@ -18,6 +18,11 @@ services:
     # volumes:
     #   - /opt/ticketing-system/uploads:/data/uploads
 
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 512M
     networks:
       - ticketing-network
 
@@ -29,6 +34,11 @@ services:
       - "3000:80"
     depends_on:
       - backend
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
     networks:
       - ticketing-network
 
