@@ -60,8 +60,8 @@ docker logs --tail 100 ticketing-backend  # recent backend logs
 Every deploy writes the previous and latest image tags to the manifest tracker, so a rollback is a deploy of
 the previous tag.
 
-1. Find the previous image tag in the deployment manifests (`prod_images_trucker.yaml`).
-2. Put it back in `deployment-manifests/docker-compose.yaml` through a revert commit, and let the pipeline deploy it. In an emergency, edit the file on the VM and run `docker compose up -d` there, then commit the same change.
+1. Find the previous image tag in the deployment manifests [prod_images_trucker.yaml](../deployment-manifests/uat/prod_images_trucker.yaml).
+2. Put it back in [deployment-manifests/docker-compose.yaml](../deployment-manifests/docker-compose.yaml) through a revert commit, and let the pipeline deploy it. In an emergency, edit the file on the VM and run `docker compose up -d` there, then commit the same change.
 3. Confirm `/api/healthz` returns 200 and the alert resolves.
 
 ### No alerts arrive in the app
@@ -72,7 +72,7 @@ the previous tag.
 
 ## Post-mortem template
 
-Blameless: describe what happened and what the system allowed, not who erred.
+Blameless: describes what happened and what the system allowed, not who erred.
 
 ```
 # Incident: <short title>   Date: <date>   Severity: <SEV>
