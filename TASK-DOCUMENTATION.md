@@ -51,7 +51,7 @@ AI accelerated implementation, but I remained responsible for reviewing the outp
 - Frontend: ESLint.
 
 ## Task 2: Containerization with Docker
-
+**Total time spent:** 2 hours
 ### What I built
 Since the project had backend and frontend separated into different directories, I created separate Docker images for each service and used Docker Compose to orchestrate them.
 
@@ -72,7 +72,8 @@ The backend runs as a non-root user (UID 10001), so it initially could not write
 
 I used AI to help review the Dockerfiles and Docker Compose configuration and troubleshoot container issues app crashiing when I uplaod media through the backend. It helped me identify the uploads directory permission problem and understand how to resolve it without running the backend as root. I reviewed and tested the suggested changes.
 
-## Task 3: Cloud Infrastructure and TASK 5: Infrastructure as code (IaC)
+## Task 3: Cloud Infrastructure and Task 5: Infrastructure as code (IaC)
+**Total time spent:** 4 hours
 Both Task 3 is about provisioning cloud infrastructure and Task 5 focuses on managing it using Infrastructure as Code (IaC) with Terraform. I combined these tasks by using Terraform to provision and manage the necessary AWS resources for the project.
 
 ### What I built
@@ -97,6 +98,7 @@ automatically configured the web server during startup.
 During EC2 provisioning, I could not log in to the instance using the public IP Terraform provided. I used AI to investigate the issue, which highlighted that the assigned IP address was unusual and not globally routable. The issue was caused by relying on automatic public IP assignment. I resolved it by allocating an Elastic IP and updating Terraform to manage it explicitly using the `aws_eip` resource and `aws_eip_association`. After applying the changes, I received a new public IP and successfully logged in to the instance.
 
 ## Task 4: Cloud Storage and Networking
+**Total time spent:** 3 hours
 This task was also built with IaC using Terraform.
 ### What I built
 Provisioned secure AWS S3 storage using Terraform.
@@ -120,6 +122,7 @@ I also verified that the backend could access S3 using short-lived AWS credentia
 Ensuring the S3 configuration followed security best practices. I used AI to audit my Terraform configuration and identify security settings I might have missed. This helped me review bucket permissions, public access restrictions, encryption, versioning, HTTPS enforcement and IAM least-privilege policies. To test backend access, I used short-lived credentials obtained through `aws login`. However in ec2 instance, I configured the instance role to provide the necessary permissions for S3 access, avoiding the need for permanent credentials.
 
 ## Task 6: CI/CD Pipeline
+**Total time spent:** 3hrs
 ### What I built
 Implemented GitHub Actions workflows to test, build and deploy the ticketing system to the AWS EC2 instance from Task 3.
 - Backend and frontend workflows run quality checks and tests.
@@ -169,7 +172,7 @@ I used Kiro **(Model selection set auto Auto)** to generate and extend the GitHu
 AI helped identify and resolve the GitHub token permission and OIDC trust policy problems.
 
 ## Task 7: Monitoring and Incident Response
-
+**Total time spent:** 5 hours
 ### What I built
 I added monitoring, alerting and an incident response process for the app on the EC2 VM. All of it is
 deployed by Ansible [Infra/Configuration](Infra/Configuration), so a rebuilt VM gets the same setup.
@@ -246,7 +249,7 @@ AI came into play for generating the:
 ---
 
 ## Task 7: Linux Virtualization and Hypervisors
-
+**Total time spent:** 1 hour
 ### What I built
 
 Because I already run a homelab on **Proxmox VE**, I did not need to install a new hypervisor. Proxmox VE is a Debian-based Linux distribution that uses **KVM/QEMU** for full virtualization, so it satisfies the task requirement to use KVM or another hypervisor.

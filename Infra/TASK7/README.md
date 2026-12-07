@@ -1,5 +1,4 @@
 # Task 7 — Linux VM on Proxmox (KVM)
-
 This folder contains Terraform and a helper shell script that deploy a single Ubuntu
 cloud-init virtual machine on **Proxmox VE**. Proxmox VE is a Debian-based Linux
 hypervisor that uses **KVM/QEMU** for full virtualization.
