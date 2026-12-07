@@ -13,7 +13,7 @@ resource "proxmox_vm_qemu" "devops_vm" {
   name        = "devops-vm-node-0${count.index + 1}"
   desc        = "DevOps utility VM"
   target_node = "homelab"
-  pool        = "blue-green"
+  pool        = "devops-vm"
   tags        = "blue,green"
 
   clone   = "baseVm"
