@@ -7,7 +7,7 @@ hypervisor that uses **KVM/QEMU** for full virtualization.
 Terraform clones a Proxmox template, injects SSH public keys, assigns a static IP
 address, and sets the VM's CPU, memory, and disk allocation.
 
-## ⚙️ Configuration
+## Configuration
 
 ### Variables (`variables.tf`)
 
@@ -47,7 +47,7 @@ Do not commit `terraform.tfvars` or `terraform.tfstate`; both are covered by
 
 ---
 
-## 🚀 How to use
+## How to use
 
 1. **Prerequisites on the Proxmox host**
    - Proxmox VE with KVM enabled.
@@ -103,7 +103,7 @@ Do not commit `terraform.tfvars` or `terraform.tfstate`; both are covered by
 
 ---
 
-## 🧪 Verification
+## Verification
 
 ```bash
 terraform validate        # passes locally without contacting Proxmox
