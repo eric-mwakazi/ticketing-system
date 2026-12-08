@@ -67,7 +67,7 @@ flowchart TD
 
     N[Ansible] --> O[Server Configuration]
     O --> J
-    O --> P[Monitoring Stack]
+    J --> P[Monitoring Stack]
 ```
 
 ### Infrastructure and supporting services
