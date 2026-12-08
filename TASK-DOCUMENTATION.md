@@ -91,10 +91,8 @@ flowchart TD
 ---
 
 ## Repository Layout
-
 The repository is organized around application development, infrastructure provisioning, configuration management, deployment automation and operational documentation.
 Full repository layout here: [project-structured.txt](project-structured.txt)
----
 
 ## Task 1: Version Control Integration
 
