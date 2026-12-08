@@ -91,12 +91,14 @@ flowchart TD
 ---
 
 ## Repository Layout
+
 The repository is organized around application development, infrastructure provisioning, configuration management, deployment automation and operational documentation.
+
 Full repository layout here: [project-structured.txt](project-structured.txt)
 
 ## Task 1: Version Control Integration
 
-**Time spent:** 16 hours (11 hours backend, 5 hours frontend). This covers building the sample application and wiring it into the Git workflow, not just Git operations.
+**Time spent:** 16 hours (11 hours backend, 5 hours frontend). This covers building the sample application and wiring it into the Git workflow.
 
 ### What I built
 
@@ -107,8 +109,6 @@ Developed a ticketing system where users can submit tickets with attachments, as
 - Backend: FastAPI, Python 3.12, SQLAlchemy.
 - Frontend: React.
 - Database: Relational SQLAlchemy models, SQLite locally and PostgreSQL via `DATABASE_URL`.
-- Infrastructure: Terraform, AWS S3, SSM Parameter Store.
-- Deployment: Docker Compose.
 
 ### Repository and workflow
 
@@ -123,7 +123,7 @@ Developed a ticketing system where users can submit tickets with attachments, as
 - Find the detailed database ERD diagram here [assets/db/ticketing-system.pdf](assets/db/ticketing-system.pdf).
 ### Storage and secrets
 
-Implemented configurable local and AWS S3 storage. When enabled, attachments are stored in S3, configuration is retrieved from SSM Parameter Store, and files are accessed through presigned URLs. When disabled, files are stored locally and served from `/files/`.
+Implemented configurable local and AWS S3 storage(with terraform). When enabled, attachments are stored in S3, configuration is retrieved from SSM Parameter Store, and files are accessed through presigned URLs. When disabled, files are stored locally and served from `/files/`.
 
 Local development uses `.env` files, while cloud deployments use SSM Parameter Store and an EC2 IAM role.
 
@@ -170,13 +170,16 @@ Since the project had backend and frontend separated into different directories,
 <img src="assets/images/frontendbuild.png" alt="Frontend Docker build" style="max-width:100%;">
 
 - Used `--no-cache` during builds to ensure a clean build without reusing cached layers.
-- Ran docker images to verify the built images were available locally.
+- Ran `docker images` command to verify the built images were available locally.
 <img src="assets/images/dockerimages.png" alt="Docker images" style="max-width:100%;">
 
-- Then utilized Docker Compose to start and connect both services with `docker-compose up` with [docker-compose.yaml](deployment-manifests/docker-compose.yaml). I dint use detached mode initially as is recommended for debugging.
+- Then utilized Docker Compose to start and connect both services with `docker-compose up` using [docker-compose.yaml](deployment-manifests/docker-compose.yaml). I din`t use detached mode initially to make my for debugging process easy.
 <img src="assets/images/docker-compose-up.png" alt="Docker Compose up" style="max-width:100%;">
 
-- Frontend was set to proxy API requests to the backend using its Compose service name over the shared network.
+- Frontend was set to proxy API requests to the backend through its Compose service name over the shared network.
+
+After docker compose finished deploying, I opened my browser and visited `localhost:3000`
+  
 - Login Page
 <img src="assets/images/login.png" alt="Login Page" style="max-width:100%;">
 - Normal User
