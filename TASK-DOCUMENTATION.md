@@ -1,10 +1,15 @@
 # DevOps Take-Home: Documentation
 
-**Total time spent:** 16 hours (11 backend, 5 frontend)  
+**Total time spent:** 36 hours
 **Repository:** https://github.com/eric-mwakazi/ticketing-system
 
+**N/B**: 
+<br>
+**Please note that the infrastructure instance is currently decommissioned due to cost-optimization but can be built within few minutes upon request as its entirely reproducible with Infrastructure as Code (Terraform & Ansible).**
+
 ## Task 1: Version Control Integration
-**Time spent:** 16 hours (11 hours backend, 5 hours frontend).
+**Time spent:** 16 hours (11 hours backend, 5 hours frontend). This covers building the sample application and wiring it into the Git workflow, not just Git operations.
+
 ### What I built
 
 Developed a ticketing system where users can submit tickets with attachments, assign tickets to team/members, track ticket status and comments, and admins can manage users and roles.
@@ -12,17 +17,18 @@ Developed a ticketing system where users can submit tickets with attachments, as
 **Stack:**
 - Backend: FastAPI, Python 3.12, SQLAlchemy.
 - Frontend: React.
-- Database: SQLite locally for (developemnt), with PostgreSQL support.
+- Database: relational SQLAlchemy models, SQLite locally and PostgreSQL via `DATABASE_URL`.
 - Infrastructure: Terraform, AWS S3, SSM Parameter Store.
 - Deployment: Docker Compose.
 
 ### Repository and workflow
 
-- Initialized and connected the GitHub repository over SSH.
-- Used `release` as the default branch.
-- Managed development through feature branches and numbered pull requests.
-- Configured branch protection: 3 approvals for `main` and 1 for `release`, with an administrator bypass.
-- Added `.gitignore` rules to exclude secrets, virtual environments, caches, uploads and Terraform artifacts.
+- Initialized the repo locally and pushed it to GitHub over SSH: `git@github.com:eric-mwakazi/ticketing-system.git`.
+- `release` is the default branch; `main` is production. Feature work is merged through numbered pull requests, so the history keeps both the PR number and the branch context.
+- Protected both branches: 3 approvals for `main`, 1 for `release`, with an administrator bypass.
+- Commits follow a light Conventional Commits style (`feat(be): ...`, `test(be): ...`, `feat(infra): ...`), with separate bot commits for image-tag updates.
+- Added per-area `.gitignore` rules so secrets, virtualenvs, caches, uploads and Terraform artifacts never enter Git; only `*.example` files are committed.
+
 ### Storage and secrets
 
 Implemented configurable local and AWS S3 storage. When enabled, attachments are stored in S3, configuration is retrieved from SSM Parameter Store, and files are accessed through presigned URLs. When disabled, files are stored locally and served from `/files/`.
@@ -131,7 +137,7 @@ Implemented GitHub Actions workflows to test, build and deploy the ticketing sys
 - `main` deploys to production (`prod`).
 - `release` deploys to UAT (`uat`).
 - Image tags use the service, environment and commit SHA.
-- Previous and latest image versions are recorded in [deployment-manifests/prod_images_trucker.yaml](deployment-manifests/prod_images_trucker.yaml) for easy rollback.
+- Previous and latest image versions are recorded per environment: [UAT tracker](deployment-manifests/uat/prod_images_trucker.yaml) and [production tracker](deployment-manifests/prod/prod_images_trucker.yaml), for easy rollback.
 - The deployment workflow verifies the source branch matches the target environment before updating the manifest.
 
 ### Cloud integration
@@ -152,6 +158,7 @@ Ansible configures the server, Docker, Nginx and monitoring services for initial
 
 - Verified that a merge to `release` triggered the build, image push and rollout to the ec2 running the services.
 - Confirmed the manifest workflow updated the UAT Compose file and committed the new image tag.
+- The `main`/production path is configured but has not been deployed yet; all end-to-end runs so far used `release`/UAT.
 
 ### Challenges
 - **OIDC authentication:** AWS authentication failed because the Terraform trust policy had an incorrect sub claim. Fixed by inspecting the GitHub OIDC token and updating the trust policy to match the exact immutable-ID subject format.
@@ -165,7 +172,7 @@ I used Kiro **(Model selection set auto Auto)** to generate and extend the GitHu
 AI helped identify and resolve the GitHub token permission and OIDC trust policy problems.
 
 ## Task 7: Monitoring and Incident Response
-**Total time spent:** 5 hours
+**Total time spent:** 7 hours
 ### What I built
 I added monitoring, alerting and an incident response process for the app on the EC2 VM. All of it is
 deployed by Ansible [Infra/Configuration](Infra/Configuration), so a rebuilt VM gets the same setup.
@@ -175,7 +182,7 @@ deployed by Ansible [Infra/Configuration](Infra/Configuration), so a rebuilt VM 
 | Prometheus | Collects and stores metrics (15 days), evaluates alert rules. |
 | node-exporter | VM CPU, memory, disk and load. |
 | nginx-exporter | HTTP request count and connections from nginx `stub_status`. |
-| Alertmanager | Groups alerts and sends them to the backend. |
+| Alertmanager | Groups, deduplicates and sends alerts by email via SMTP. |
 | Grafana | Dashboards and alert view. Datasources: Prometheus, Alertmanager, Loki. |
 | Loki and Alloy | Container logs collected by Alloy, aggregated by Loki and searched from Grafana. |
 
@@ -205,7 +212,7 @@ Thresholds are Ansible variables.
 | HighMemoryUsage / CriticalMemoryUsage | Memory above 85% for 5 min / 95% for 2 min | warning / critical |
 | HighDiskUsage / CriticalDiskUsage | Root disk above 80% for 10 min / 90% for 5 min | warning / critical |
 | DiskWillFillIn24h | Linear prediction from the last 6 hours says the disk fills within 24 hours | warning |
-| MonitoringTargetDown | Any scrape target (including nginx) down for 2 min | critical |
+| MonitoringTargetDown | Any scrape target (node-exporter or nginx-exporter) down for 2 min | critical |
 | HighRequestRate | Above 50 requests per second for 5 min | warning |
 
 **Delivery:**
@@ -223,16 +230,19 @@ Done:
 - In Prometheus (`127.0.0.1:9090/targets`), check that `node`, `nginx` and `prometheus` confirmed its status as up.
 - In Grafana I open `VM overview` and confirm the panels show data.
 - Triggered alerts, used the stress-ng tool for CPU, and confirmed the alert appears in Grafana and arrives by email, then later shows as resolved.
-- Stopped nginx and confirmed `MonitoringTargetDown` fires.
+- Stopped the exporter container (`cd /opt/ticketing-system/prometheus && sudo docker compose stop nginx-exporter`) and confirmed `MonitoringTargetDown` fires for the `nginx` job; restarted it and confirmed the alert resolves. Stopping host nginx alone does not trigger this rule, because Prometheus scrapes the exporter, not nginx itself.
 
 ### Limitations
 - Nothing probes the app from outside. A broken backend behind a healthy nginx would not trigger an alert. A blackbox probe of `/api/healthz` is the next step.
-- TODO: Implement external uptime checks and additional notification channels to cover VM downtime scenarios with Uptime Kuma.
+- There is no `NginxDown` rule: `MonitoringTargetDown` only covers the exporters. If host nginx itself stops, the app is unreachable but no alert fires.
+- Prometheus cannot alert on its own downtime, because no rules are evaluated while it is down. An external uptime check or dead-man's-switch is needed for that.
+- Next step: implement external uptime checks and additional notification channels to cover VM downtime scenarios with Uptime Kuma.
 ### How AI was used
 AI came into play for generating the:
 - Building the alerting rules.
 - Designing the Grafana dashboards.
 - Tweaking stress-ng commands for testing alerts.
+- Drafted for me set of commands to ingest synthetic alerts into Alertmanager, which helped test the email delivery path without triggering real alerts. Find the documentation in [docs/alert-email-testing.md](docs/alert-email-testing.md).
 
 ---
 

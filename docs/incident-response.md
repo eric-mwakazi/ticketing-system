@@ -50,19 +50,28 @@ docker logs --tail 100 ticketing-backend  # recent backend logs
 | `HighCpuUsage` / `CriticalCpuUsage` | Traffic spike, runaway process, a container stuck in a loop. | `docker stats` to find the container. Look at its logs and at request rate on the dashboard. Restart it (`docker restart <name>`). If load is real traffic, resize the instance. |
 | `HighMemoryUsage` / `CriticalMemoryUsage` | Memory leak, container limits too low, too many processes. | `docker stats`, then restart the largest container. Backend is limited to 512M and frontend to 128M in the compose file; a container hitting its limit is restarted by Docker (check `docker inspect <name>` for OOMKilled). Resize or raise limits if it repeats. |
 | `HighDiskUsage` / `CriticalDiskUsage` / `DiskWillFillIn24h` | Docker images and logs, Loki or Prometheus data, uploads. | `docker system df`, then `docker image prune -a` for unused images. Check `du -sh /opt/ticketing-system/*` and `/var/lib/docker`. Lower `loki_retention_period` or `prometheus_retention` in the role defaults and re-run the playbook. Grow the EBS volume if it keeps growing. |
-| `MonitoringTargetDown` (job `nginx`) | Host nginx stopped, or its config is broken. | `systemctl status nginx`, `nginx -t`, `systemctl restart nginx`. This also means the app is unreachable from outside, so treat it as SEV1. |
-| `MonitoringTargetDown` (job `node` or `prometheus`) | Monitoring container stopped. | `cd /opt/ticketing-system/prometheus && docker compose up -d`. The app itself may be fine. |
+| `MonitoringTargetDown` (job `nginx`) | `nginx-exporter` container is down, or it cannot reach the host nginx `stub_status` endpoint. | Check the exporter first: `docker logs nginx-exporter`, confirm it is running, and verify `nginx_status_url` / the `stub_status` config. Restart it with the Prometheus compose stack. If host nginx is actually down the app is also unreachable, so check `systemctl status nginx` and `nginx -t` as well. |
+| `MonitoringTargetDown` (job `node`) | `node-exporter` container stopped or unreachable. | `cd /opt/ticketing-system/prometheus && docker compose up -d node-exporter`. The app itself may be fine. |
+| Prometheus itself unreachable (no rule fires) | Prometheus container down, host down, or the monitoring network is broken. | No Prometheus rule can fire while Prometheus is down, so this must come from an external uptime check or dead-man's-switch. Restore the stack with `cd /opt/ticketing-system/prometheus && docker compose up -d`. |
 | `HighRequestRate` | Real traffic spike, crawler, abuse. | Check the requests panel and nginx logs. If it is abuse, block the source IP in the security group or nginx. If it is real traffic, watch CPU and memory. |
 | Backend errors in logs, no alert | Bad deploy, database problem. | See "Bad deploy" below. |
 
+> Prometheus cannot alert on its own downtime: while it is down, no rule is evaluated. A Prometheus outage must be detected by an external check, not by `MonitoringTargetDown`.
+
 ### Bad deploy
 
-Every deploy writes the previous and latest image tags to the manifest tracker, so a rollback is a deploy of
-the previous tag.
+Every deploy writes the previous and latest image tags to the manifest tracker for that environment, so a
+rollback is a deploy of the previous tag.
 
-1. Find the previous image tag in the deployment manifests [prod_images_trucker.yaml](../deployment-manifests/uat/prod_images_trucker.yaml).
-2. Put it back in [deployment-manifests/docker-compose.yaml](../deployment-manifests/docker-compose.yaml) through a revert commit, and let the pipeline deploy it. In an emergency, edit the file on the VM and run `docker compose up -d` there, then commit the same change.
+1. Pick the tracker for the environment you are rolling back and find the `previous` image tag for the affected service:
+   - UAT (`release`): [uat/prod_images_trucker.yaml](../deployment-manifests/uat/prod_images_trucker.yaml)
+   - Production (`main`): [prod/prod_images_trucker.yaml](../deployment-manifests/prod/prod_images_trucker.yaml)
+2. Put the tag back in that environment's manifest (UAT: [uat/docker-compose.yaml](../deployment-manifests/uat/docker-compose.yaml), production: [prod/docker-compose.yaml](../deployment-manifests/prod/docker-compose.yaml)) through a revert commit, and let the pipeline deploy it. In an emergency, edit the manifest on the VM, run `docker compose up -d` in the same directory, then commit the same change.
 3. Confirm `/api/healthz` returns 200 and the alert resolves.
+
+Production has not been deployed yet; only the `release`/UAT path has been exercised end-to-end. The
+production tracker therefore still holds the initial floating `be-prod`/`fe-prod` tags rather than a
+deployed SHA.
 
 ### No alert emails arrive
 

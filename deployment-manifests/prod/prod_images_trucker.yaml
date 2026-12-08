@@ -1,0 +1,6 @@
+deployment_manifests_prod_docker_compose_yaml_frontend:
+  previous: "mwakazi/ticketing-system:fe-prod"
+  latest: mwakazi/ticketing-system:fe-prod
+deployment_manifests_prod_docker_compose_yaml_backend:
+  previous: "mwakazi/ticketing-system:be-prod"
+  latest: mwakazi/ticketing-system:be-prod

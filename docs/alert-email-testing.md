@@ -9,7 +9,7 @@ There are two independent delivery paths, so test both:
 | Path | What handles it | How to test |
 |---|---|---|
 | Grafana alerts | Grafana's built-in SMTP | Contact point **Test** button (Step 4) |
-| Prometheus alerts | Prometheus → Alertmanager → SMTP | `amtool alert add` (Step 5) and a real rule (Step 6) |
+| Prometheus alerts | Prometheus → Alertmanager → SMTP | `amtool alert add` (Step 5) and the rule alerts in Step 6 |
 
 A successful Grafana test does **not** prove Alertmanager can send email, and vice versa.
 
@@ -141,174 +141,124 @@ sudo docker compose exec alertmanager amtool alert query --alertmanager.url=http
 
 ---
 
-## 6. Simulate the real alert rules
+## 6. Fire the rules without a real scenario
 
-These tests drive the actual rules in `templates/alert-rules.yml.j2` and deliver through Alertmanager.
-Times include the rule's `for:` period plus a few seconds for evaluation.
+These commands inject synthetic firing alerts straight into Alertmanager. Each one uses the same
+`alertname`, `severity` and annotations as the matching rule in `templates/alert-rules.yml.j2`, so
+routing, grouping and email delivery are exercised without loading the VM.
 
-| Alert | Simulation | Time to firing email |
-|---|---|---|
-| `HighCpuUsage` / `CriticalCpuUsage` | `stress-ng` CPU load | ~9–10 min (5m rate + 5m `for:`) |
-| `HighMemoryUsage` | `stress-ng` memory allocation | ~5–6 min |
-| `CriticalMemoryUsage` | same, above 95% | ~2–3 min (risky, see below) |
-| `HighDiskUsage` | fill the root filesystem to 82% | ~10–11 min |
-| `CriticalDiskUsage` | fill the root filesystem to 91% | ~5–6 min (needs a disk with ≥10 GB free headroom) |
-| `MonitoringTargetDown` | stop `nginx-exporter` | ~2–3 min |
-| `DiskWillFillIn24h` | shorten its `for:` (6.6) | ~1–2 min |
-| 5xx responses | backend down → nginx 502 | **no rule, no email** (6.5) |
+This tests Alertmanager delivery, not the PromQL rules: the alerts bypass Prometheus entirely and do
+not appear under Grafana → Alerting → Alert rules.
 
-> These commands load the VM. Run one at a time, keep an SSH session open, and stop the load as soon
-> as the email arrives. Do not test on a production VM without a maintenance window.
-
-### 6.1 High CPU (`HighCpuUsage` / `CriticalCpuUsage`)
-
-Thresholds: above 85% for 5 min (warning), above 95% for 5 min (critical).
+Run them from anywhere: `docker exec` enters the Alertmanager container, so no `docker compose`
+directory is needed.
 
 ```bash
-command -v stress-ng >/dev/null || { sudo apt-get update && sudo apt-get install -y stress-ng; }
+# High CPU (warning)
+sudo docker exec alertmanager amtool alert add alertname=HighCpuUsage severity=warning \
+  --annotation='summary="CPU usage above 85%"' \
+  --annotation='description="VM CPU usage is 91.0% for 5 minutes."' \
+  --alertmanager.url=http://127.0.0.1:9093
 
-# 0 = all cores, 100% load. The rule averages CPU over 5m and then waits another 5m, so run ~12m.
-sudo stress-ng --cpu 0 --cpu-load 100 --timeout 12m
+# Critical CPU
+sudo docker exec alertmanager amtool alert add alertname=CriticalCpuUsage severity=critical \
+  --annotation='summary="CPU usage above 95%"' \
+  --annotation='description="VM CPU usage is 97.4% for 5 minutes."' \
+  --alertmanager.url=http://127.0.0.1:9093
+
+# High memory (warning)
+sudo docker exec alertmanager amtool alert add alertname=HighMemoryUsage severity=warning \
+  --annotation='summary="Memory usage above 85%"' \
+  --annotation='description="VM memory usage is 88.2%."' \
+  --alertmanager.url=http://127.0.0.1:9093
+
+# Critical memory
+sudo docker exec alertmanager amtool alert add alertname=CriticalMemoryUsage severity=critical \
+  --annotation='summary="Memory usage above 95%"' \
+  --annotation='description="VM memory usage is 96.1%."' \
+  --alertmanager.url=http://127.0.0.1:9093
+
+# High disk (warning)
+sudo docker exec alertmanager amtool alert add alertname=HighDiskUsage severity=warning \
+  --annotation='summary="Disk usage above 80%"' \
+  --annotation='description="Root filesystem is 83.5% full."' \
+  --alertmanager.url=http://127.0.0.1:9093
+
+# Critical disk
+sudo docker exec alertmanager amtool alert add alertname=CriticalDiskUsage severity=critical \
+  --annotation='summary="Disk usage above 90%"' \
+  --annotation='description="Root filesystem is 92.4% full."' \
+  --alertmanager.url=http://127.0.0.1:9093
+
+# Disk predicted to fill within 24h
+sudo docker exec alertmanager amtool alert add alertname=DiskWillFillIn24h severity=warning \
+  --annotation='summary="Root filesystem predicted to fill within 24 hours"' \
+  --annotation='description="Based on the last 6 hours of growth."' \
+  --alertmanager.url=http://127.0.0.1:9093
+
+# Scrape target down
+sudo docker exec alertmanager amtool alert add alertname=MonitoringTargetDown severity=critical job=nginx \
+  --annotation='summary="Scrape target down"' \
+  --annotation='description="nginx has not responded to scrapes for 2 minutes."' \
+  --alertmanager.url=http://127.0.0.1:9093
+
+# High request rate
+sudo docker exec alertmanager amtool alert add alertname=HighRequestRate severity=warning \
+  --annotation='summary="Request rate above 50 req/s"' \
+  --annotation='description="nginx is serving 62.3 requests per second."' \
+  --alertmanager.url=http://127.0.0.1:9093
 ```
 
-Expected: one or both alerts fire after ~9–10 minutes and an email arrives. Stop early with `Ctrl+C`.
-The alerts resolve once the load stops and the 5-minute rate window passes.
-
-### 6.2 High memory (`HighMemoryUsage` / `CriticalMemoryUsage`)
-
-Thresholds: above 85% for 5 min (warning), above 95% for 2 min (critical).
-
-> Memory stress can trigger the kernel OOM killer and kill the app containers. Keep an SSH session
-> open and stop immediately if the VM becomes sluggish. Using 87% targets the warning; going above
-> 95% for the critical alert leaves very little headroom.
+Each command prints a one-line confirmation, and the alert shows as `active`:
 
 ```bash
-total=$(free -m | awk '/^Mem:/{print $2}')
-available=$(free -m | awk '/^Mem:/{print $7}')
-used_pct=$(( 100 - available * 100 / total ))
-echo "Memory in use: ${used_pct}% of ${total}M"
-
-target_used=$(( total * 87 / 100 ))                 # use 96 to test the critical alert
-allocate=$(( target_used - (total - available) ))
-[ "$allocate" -lt 128 ] && allocate=128
-
-echo "Allocating ${allocate}M to reach ~87%"
-sudo stress-ng --vm 1 --vm-bytes "${allocate}M" --vm-keep --timeout 8m
+sudo docker exec alertmanager amtool alert query --alertmanager.url=http://127.0.0.1:9093
 ```
 
-Expected: `HighMemoryUsage` fires after ~5 minutes and an email arrives. Stop with `Ctrl+C`.
-Check for OOM kills with:
+Email is sent after the 30-second group wait. Because the route groups by `alertname`, each alert
+produces its own email. With no further updates the alerts resolve after Alertmanager's
+`resolve_timeout` (5 minutes), which produces the resolved emails.
+
+Watch delivery:
 
 ```bash
-sudo journalctl -k --since '15 min ago' | grep -i 'out of memory\|oom-kill' || echo "no OOM kills"
+sudo docker logs -f alertmanager
 ```
 
-### 6.3 High disk (`HighDiskUsage` / `CriticalDiskUsage`)
+Expected:
 
-Thresholds: above 80% for 10 min (warning), above 90% for 5 min (critical).
+```text
+msg="Notify success" receiver=default integration=email
+```
 
-> Never fill the filesystem completely. Leave at least 1 GB free and delete the file immediately
-> after the email arrives. Filling the disk can break Loki/Prometheus/Grafana writes.
+### 6.1 Fire only the alerts you need
 
-Warning test (~82%):
+Copy a single command from the block above. For example, to test only the memory warning:
 
 ```bash
-df -h /
-
-read total used available <<<"$(df -B1 --output=size,used,avail / | tail -1)"
-target=$(( total * 82 / 100 ))                      # use 91 for the critical alert
-need=$(( target - used ))
-free_after=$(( total - target ))
-
-if [ "$free_after" -lt 1073741824 ]; then
-  echo "Target leaves less than 1 GiB free; reduce the target or skip this test."
-elif [ "$need" -le 0 ]; then
-  echo "Already at or above the target usage; just watch the alert"
-else
-  echo "Writing $(( need / 1024 / 1024 )) MiB to /fill-disk.img"
-  sudo fallocate -l "${need}" /fill-disk.img ||
-    sudo dd if=/dev/zero of=/fill-disk.img bs=1M count=$(( need / 1024 / 1024 )) status=progress
-fi
-
-df -h /
+sudo docker exec alertmanager amtool alert add alertname=HighMemoryUsage severity=warning \
+  --annotation='summary="Memory usage above 85%"' \
+  --annotation='description="VM memory usage is 88.2%."' \
+  --alertmanager.url=http://127.0.0.1:9093
 ```
 
-Expected: `HighDiskUsage` fires after 10 minutes (or `CriticalDiskUsage` after 5 minutes when the
-target is 91%) and an email arrives. Remove the file:
+### 6.2 5xx responses
+
+There is no 5xx rule in the current rule set, so there is no real alert to fire. The nginx
+`stub_status` exporter exposes only request counts, and `HighRequestRate` alerts on volume, not on
+status codes.
+
+To check how a 5xx-style alert looks in an email, inject a synthetic one (clearly not a real rule):
 
 ```bash
-sudo rm -f /fill-disk.img
-df -h /
+sudo docker exec alertmanager amtool alert add alertname=High5xxRate severity=warning \
+  --annotation='summary="5xx responses above threshold"' \
+  --annotation='description="Synthetic 5xx alert; no Prometheus rule produces this."' \
+  --alertmanager.url=http://127.0.0.1:9093
 ```
 
-Note: `DiskWillFillIn24h` can also fire as a side effect of this test, because the sudden growth
-predicts a full disk within 24 hours.
-
-### 6.4 Scrape target down (`MonitoringTargetDown`)
-
-Fires after 2 minutes; does not touch the app.
-
-```bash
-cd /opt/ticketing-system/prometheus
-sudo docker compose stop nginx-exporter
-```
-
-Wait 2–3 minutes. Expected: `MonitoringTargetDown` goes Pending, then Firing, and a firing email
-arrives. Start the exporter again and expect a resolved email:
-
-```bash
-sudo docker compose start nginx-exporter
-```
-
-### 6.5 5xx responses — no alert rule exists
-
-The current rules only count **total** nginx requests (`HighRequestRate`); nginx `stub_status` does
-not expose status codes, so **5xx responses do not trigger an alert email**. This test only shows the
-errors in the logs/Grafana.
-
-The backend being down makes the frontend nginx return **502** (a 5xx):
-
-```bash
-cd /opt/ticketing-system
-
-sudo docker stop ticketing-backend
-for i in $(seq 1 20); do
-  curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1/api/healthz
-done
-sudo docker start ticketing-backend
-```
-
-Expected: `502` lines from `curl`, and no alert email. Confirm in the logs:
-
-```bash
-sudo docker logs --since 10m ticketing-frontend 2>&1 | grep -E ' 50[0-9] ' | tail
-```
-
-Or in Grafana **Explore → Loki**:
-
-```logql
-{container="ticketing-frontend"} |= " 502 "
-```
-
-If you need 5xx emails, a log-based metric and an alert rule must be added first (for example an
-nginx log exporter or a Loki/Grafana alert). The existing Prometheus rules cannot detect it.
-
-### 6.6 Shorten `DiskWillFillIn24h` to fire without waiting 30 minutes
-
-Use this if the rule is already Pending:
-
-```bash
-cd /opt/ticketing-system/prometheus
-
-sudo sed -i 's/for: 30m/for: 1m/' rules/alerts.yml
-sudo docker compose restart prometheus
-
-# wait ~1–2 minutes for the email, then restore the rule
-sudo sed -i 's/for: 1m/for: 30m/' rules/alerts.yml
-sudo docker compose restart prometheus
-```
-
-Re-running the playbook also restores `rules/alerts.yml` from the template.
+If you need this to fire from real traffic, add a 5xx metric and rule first (for example an nginx log
+exporter or a Loki/Grafana alert). The current Prometheus rules cannot detect 5xx responses.
 
 ---
 
@@ -326,7 +276,7 @@ sudo docker logs --since=15m ticketing-grafana | grep -iE 'smtp|email|notif|erro
 |---|---|---|
 | Grafana **Test** works, `amtool`/real alerts do not | Alertmanager is still on the base config | Check `.Config.Cmd` in Step 1; re-run the playbook with `ALERT_EMAIL_TO` set |
 | `no configuration file provided: not found` | `docker compose` run outside the compose directory | `cd /opt/ticketing-system/prometheus` first |
-| Rule is Pending, no email | Notifications only start when Firing | Wait for the `for:` period, or use Option B in Step 6 |
+| Rule is Pending, no email | Notifications only start when Firing | Wait for the `for:` period, or inject the alert synthetically (Step 6) |
 | `535-5.7.8 Username and Password not accepted` (Gmail) | Regular password used, or 2FA/app password missing | Create a Google **App password** and set `ALERT_EMAIL_SMTP_PASSWORD` |
 | `connection refused` / timeout to SMTP | Wrong host/port or egress blocked | Check `ALERT_EMAIL_SMTP_HOST`/`ALERT_EMAIL_SMTP_PORT`; use port `587` with STARTTLS |
 | `x509: certificate signed by unknown authority` | Private CA / TLS interception | Only then set `ALERT_EMAIL_SKIP_VERIFY: true` |
