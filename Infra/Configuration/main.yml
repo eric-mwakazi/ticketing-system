@@ -29,3 +29,4 @@
     - deploy-app
     - deploy-nginx
     - deploy-alloy
+    - deploy-alert-email

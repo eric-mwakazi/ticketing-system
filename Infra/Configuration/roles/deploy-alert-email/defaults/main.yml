@@ -1,0 +1,41 @@
+---
+# Directories owned by deploy-grafana / deploy-prometheus. Defined here too so the
+# role can be run on its own; in main.yml the base roles' identical defaults apply.
+grafana_dir: "{{ WORK_DIR | default('/opt/ticketing-system') }}/grafana"
+prometheus_dir: "{{ WORK_DIR | default('/opt/ticketing-system') }}/prometheus"
+
+# Sends alerts to email from both Grafana (contact point + notification policy) and
+# Prometheus Alertmanager (email receiver). SMTP credentials come from vars/secrets.yml.
+#
+# Email alerting turns on automatically once ALERT_EMAIL_TO is set in vars/secrets.yml.
+alert_email_to: "{{ ALERT_EMAIL_TO | default('') }}"
+alert_email_enabled: "{{ (alert_email_to | length) > 0 }}"
+
+# SMTP server. Defaults match Gmail's submission port (STARTTLS on 587).
+# For other providers set ALERT_EMAIL_SMTP_HOST / ALERT_EMAIL_SMTP_PORT in vars/secrets.yml.
+alert_email_smtp_host: "{{ ALERT_EMAIL_SMTP_HOST | default('smtp.gmail.com') }}"
+alert_email_smtp_port: "{{ ALERT_EMAIL_SMTP_PORT | default(587) }}"
+alert_email_smtp_user: "{{ ALERT_EMAIL_SMTP_USER | default('') }}"
+alert_email_smtp_password: "{{ ALERT_EMAIL_SMTP_PASSWORD | default('') }}"
+
+# Sender shown in the From header. Defaults to the SMTP user (Gmail requires they match).
+alert_email_from: "{{ ALERT_EMAIL_FROM | default(alert_email_smtp_user) }}"
+alert_email_from_name: "{{ ALERT_EMAIL_FROM_NAME | default('Ticketing Alerts') }}"
+
+# Alertmanager uses STARTTLS when true (leave it on for port 587).
+alert_email_require_tls: "{{ ALERT_EMAIL_REQUIRE_TLS | default(true) }}"
+# Skip certificate verification. Keep false unless the SMTP server uses a private CA.
+alert_email_skip_verify: "{{ ALERT_EMAIL_SKIP_VERIFY | default(false) }}"
+
+# Grafana expects the recipient list separated by semicolons, Alertmanager by commas.
+# alert_email_to accepts either separator and both are normalised per target.
+alert_email_grafana_addresses: "{{ alert_email_to | replace(',', ';') }}"
+alert_email_alertmanager_to: "{{ alert_email_to | replace(';', ',') }}"
+
+# Name/uid of the provisioned Grafana email contact point.
+alert_email_contact_point: "email-alerts"
+
+# Grouping/timing shared by Grafana and Alertmanager notification policies.
+alert_email_group_wait: "30s"
+alert_email_group_interval: "5m"
+alert_email_repeat_interval: "4h"

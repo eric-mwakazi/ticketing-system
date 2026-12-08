@@ -1,0 +1,9 @@
+# Managed by the deploy-alert-email role.
+services:
+  alertmanager:
+    command:
+      - --config.file=/etc/alertmanager/alertmanager-email.yml
+      - --storage.path=/alertmanager
+      - --web.listen-address=:9093
+    volumes:
+      - ./alertmanager-email.yml:/etc/alertmanager/alertmanager-email.yml:ro

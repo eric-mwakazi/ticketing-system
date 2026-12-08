@@ -102,8 +102,8 @@ variable "create_app_access_key" {
 variable "noncurrent_version_days" {
   description = "Delete old object versions this many days after they are replaced or deleted."
   type        = number
-  default     = 1
-  # default     = 30
+  # default     = 1
+  default     = 30
 }
 
 variable "access_log_retention_days" {

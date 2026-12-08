@@ -123,13 +123,3 @@ resource "aws_iam_role_policy" "github_deploy" {
   role   = aws_iam_role.github_deploy.id
   policy = data.aws_iam_policy_document.github_deploy.json
 }
-
-output "github_deploy_role_arn" {
-  description = "Set as the GitHub repository variable AWS_DEPLOY_ROLE_ARN."
-  value       = aws_iam_role.github_deploy.arn
-}
-
-output "deploy_instance_id" {
-  description = "Set as the GitHub repository variable SSM_INSTANCE_ID."
-  value       = aws_instance.web.id
-}

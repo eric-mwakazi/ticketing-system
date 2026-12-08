@@ -5,14 +5,7 @@ route:
   group_interval: 5m
   repeat_interval: 4h
 
+# Email delivery is added by the deploy-alert-email role, which mounts its own
+# config over this one. Without that role, alerts are grouped but not delivered.
 receivers:
   - name: default
-{% if ALERT_WEBHOOK_API_KEY is defined and ALERT_WEBHOOK_API_KEY | length > 0 %}
-    webhook_configs:
-      - url: "{{ alert_webhook_url }}"
-        send_resolved: true
-        http_config:
-          authorization:
-            type: Bearer
-            credentials: "{{ ALERT_WEBHOOK_API_KEY }}"
-{% endif %}

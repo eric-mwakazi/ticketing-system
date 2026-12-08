@@ -48,8 +48,6 @@ services:
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
       - --storage.path=/alertmanager
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     ports:
       - "{{ alertmanager_bind_address }}:{{ alertmanager_http_port }}:9093"
     volumes:

@@ -171,7 +171,7 @@ terraform apply
 | `bucket_name` | `<project>-<environment>-attachments-<account id>` | Override the bucket name (must be globally unique) |
 | `presign_expire_minutes` | `15` | Lifetime of presigned download URLs |
 | `ssm_parameter_prefix` | `/ticketing` | Parameter Store path; a trailing `/` is ignored |
-| `force_destroy` | `false` | Let `terraform destroy` delete the buckets even if they contain files (see [Destroying](#destroying)) |
+| `force_destroy` | `true` | Let `terraform destroy` empty and delete the buckets. Intentionally enabled for this disposable demo environment (see [Destroying](#destroying)) |
 | `abort_incomplete_upload_days` | `7` | Clean up unfinished multipart uploads |
 | `noncurrent_version_days` | `30` | Delete old object versions this long after they are replaced or deleted |
 | `access_log_retention_days` | `90` | Delete S3 access logs after this long |
@@ -264,36 +264,34 @@ East Africa Time, every day. No plugin is needed, and the schedule runs in AWS s
 
 ## Destroying
 
+This environment is disposable, so `force_destroy` defaults to `true`: `terraform destroy` is meant to
+remove everything the stack created, including every object, noncurrent version, delete marker and
+access log. Leaving the default at `false` would make destroy fail with `BucketNotEmpty` as soon as a
+test upload or an old version existed, leaving a bucket and billable objects behind. The bucket name
+embeds the AWS account ID and every resource is tagged with `project`/`environment`, so the blast radius
+is limited to this stack.
+
+The trade-off is that destroy is irreversible: deleted objects cannot be recovered. That is acceptable
+for this take-home environment, which holds no real user data. It is **not** a safe default for a
+production bucket. For real data, set `force_destroy = false` (or set `prevent_destroy` on the buckets),
+keep backups, and use remote state.
+
 `terraform destroy` also deletes the region's default VPC with its subnets, internet gateway and DHCP
 options (`default-vpc.tf`), and `terraform apply` creates it again when it is missing. Destroy needs the
 AWS CLI logged in, because a short script removes the parts the provider does not. Do not use this in a
 region where anything else runs in the default VPC.
 
-`terraform destroy` fails with `BucketNotEmpty` if a bucket still holds files.
-This is intentional: S3 itself refuses to delete a non-empty bucket, and
-`force_destroy` defaults to `false` so one wrong command cannot wipe your
-customers' uploads. With versioning on, "empty" also means every old version
-and delete marker is gone.
+Because the flag is already `true` in `variables.tf`, a plain `terraform destroy` empties the buckets
+first. To temporarily disable that, set `force_destroy = false` in `terraform.tfvars`, run
+`terraform apply` (the flag is stored in state), then destroy — but note that destroy will then fail
+while any object or version remains.
 
-To tear down a throwaway environment, tell Terraform it may empty the buckets
-first:
+If you prefer to make the destructive choice explicit rather than a default, set `force_destroy = false`
+in `variables.tf` and `force_destroy = true` in `terraform.tfvars`. Apply the flag before destroying,
+because `terraform destroy` uses the value saved in state.
 
-```bash
-# 1. in terraform.tfvars
-force_destroy = true
-
-# 2. save the flag into state (a harmless in-place update)
-terraform apply
-
-# 3. now destroy; Terraform deletes all objects and versions, then the buckets
-terraform destroy
-```
-
-The flag must be applied before destroying, because `terraform destroy` uses
-the value saved in state. Deleted objects cannot be recovered, so never leave
-`force_destroy = true` on a real environment. Alternatively, empty the
-buckets yourself with `aws s3 rm s3://<bucket> --recursive` (and remove old
-versions) before running `terraform destroy`.
+To empty the buckets yourself instead, use `aws s3 rm s3://<bucket> --recursive` and remove old versions
+before running `terraform destroy`.
 
 ## Notes
 

@@ -22,12 +22,6 @@ alertmanager_image: "prom/alertmanager:v0.27.0"
 alertmanager_container_name: "alertmanager"
 alertmanager_bind_address: "127.0.0.1"
 alertmanager_http_port: 9093
-# Alertmanager posts alerts to the backend, which shows them to admins in the Alerts page.
-# The backend is published on host port 8000; host.docker.internal reaches it from the container.
-# Create the key in the app (Alerts > API keys), then set ALERT_WEBHOOK_API_KEY in vars/secrets.yml.
-# Keys expire, so set a new one and re-run the playbook before the old one runs out.
-# Override ALERT_WEBHOOK_URL in vars/secrets.yml to send alerts elsewhere.
-alert_webhook_url: "{{ ALERT_WEBHOOK_URL | default('http://host.docker.internal:8000/api/alerts/webhook') }}"
 
 # Alert thresholds
 alert_cpu_warning_percent: 85

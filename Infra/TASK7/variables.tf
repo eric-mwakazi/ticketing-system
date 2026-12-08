@@ -1,6 +1,6 @@
 // Variable definitions
 variable "pm_api_url" {
-  description = "Proxmox API URL, e.g. https://192.168.1.2:8006/api2/json"
+  description = "Proxmox API URL, e.g. https://192.168.0.2:8006/api2/json"
   type        = string
 }
 
@@ -38,7 +38,7 @@ variable "START_VMID" {
   default     = 802
 }
 
-variable "devops_vm" {
+variable "devops-vm-node-01" {
   description = "Number of DevOps VMs to create"
   type        = number
   default     = 1

@@ -1,0 +1,25 @@
+# Managed by the deploy-alert-email role. Mounted over the base Alertmanager config
+# through docker-compose.override.yml, so it survives re-runs of deploy-prometheus.
+route:
+  receiver: default
+  group_by: ["alertname"]
+  group_wait: {{ alert_email_group_wait }}
+  group_interval: {{ alert_email_group_interval }}
+  repeat_interval: {{ alert_email_repeat_interval }}
+
+receivers:
+  - name: default
+    email_configs:
+      - to: "{{ alert_email_alertmanager_to }}"
+        from: "{{ alert_email_from }}"
+        smarthost: "{{ alert_email_smtp_host }}:{{ alert_email_smtp_port }}"
+        send_resolved: true
+        require_tls: {{ alert_email_require_tls | bool | lower }}
+{% if alert_email_smtp_user | length > 0 %}
+        auth_username: "{{ alert_email_smtp_user }}"
+        auth_password: "{{ alert_email_smtp_password }}"
+{% endif %}
+{% if alert_email_skip_verify | bool %}
+        tls_config:
+          insecure_skip_verify: true
+{% endif %}
