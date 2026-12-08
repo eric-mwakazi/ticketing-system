@@ -466,6 +466,10 @@ I added monitoring, alerting and an incident response process for the applicatio
 
 All monitoring components are deployed using Ansible ([Infra/Configuration](Infra/Configuration)), so a rebuilt VM gets the same setup.
 
+Ansible output from running the playbooks shows the successful deployment of all monitoring components:
+
+<img src="assets/images/ansible-output.png" alt="Ansible Output" style="max-width:100%;">
+
 | Component | Role |
 |---|---|
 | Prometheus | Collects and stores metrics (15 days), evaluates alert rules. |
@@ -677,8 +681,9 @@ Since the environment was intended for a take-home project rather than continuou
 - CI/CD deployment workflows targeting the stopped instance are paused until the VM is running and available through SSM.
 - The environment can be restarted when testing or deployment is required.
 
-The AWS infrastructure was decommissioned after testing to avoid unnecessary ongoing charges. Terraform and Ansible provide the means to recreate the environment.
+The AWS infrastructure was decommissioned with `terraform destroy --auto-approve` after testing to avoid unnecessary ongoing charges. Terraform and Ansible provide the means to recreate the environment.
 
+<img src="assets/images/terraform-destroy.png" alt="Terraform Destroy Output" style="max-width:100%;">
 
 Although the AWS environment has been decommissioned for cost optimization, the source code and infrastructure configurations remain available in the GitHub repository and can be used to rebuild the environment.
 
