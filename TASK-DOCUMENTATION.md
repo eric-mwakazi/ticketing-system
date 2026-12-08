@@ -12,7 +12,7 @@ Developed a ticketing system where users can submit tickets with attachments, as
 **Stack:**
 - Backend: FastAPI, Python 3.12, SQLAlchemy.
 - Frontend: React.
-- Database: SQLite locally, with PostgreSQL support.
+- Database: SQLite locally for (developemnt), with PostgreSQL support.
 - Infrastructure: Terraform, AWS S3, SSM Parameter Store.
 - Deployment: Docker Compose.
 
@@ -21,11 +21,8 @@ Developed a ticketing system where users can submit tickets with attachments, as
 - Initialized and connected the GitHub repository over SSH.
 - Used `release` as the default branch.
 - Managed development through feature branches and numbered pull requests.
-- Followed Conventional Commits.
 - Configured branch protection: 3 approvals for `main` and 1 for `release`, with an administrator bypass.
 - Added `.gitignore` rules to exclude secrets, virtual environments, caches, uploads and Terraform artifacts.
-- Configured GitHub Actions to run linting, type checks and tests before building and pushing Docker images to Docker Hub.
-
 ### Storage and secrets
 
 Implemented configurable local and AWS S3 storage. When enabled, attachments are stored in S3, configuration is retrieved from SSM Parameter Store, and files are accessed through presigned URLs. When disabled, files are stored locally and served from `/files/`.
@@ -39,9 +36,9 @@ Local development uses `.env` files, while cloud deployments use SSM Parameter S
 
 ### How AI was used
 
-I used Kiro(model choice on *Auto*) to generate most of the application code, including backend endpoints, database models, frontend components.
+I used Kiro(Model choice on *Auto*) to generate most of the application code, including backend endpoints and frontend components.
 
-I architectural decisions came from me, including the technology stack, authentication approach, storage strategy, notification handling and password reset design. I reviewed, tested and refined the generated code, and ran quality checks before merging changes.
+The architectural decisions came from me, including the technology stack, authentication approach, storage strategy, notification handling and password reset design. I reviewed, tested and refined the generated code, and ran quality checks before merging changes.
 
 AI accelerated implementation, but I remained responsible for reviewing the output and validating that the application worked as expected.
 
@@ -60,10 +57,10 @@ Since the project had backend and frontend separated into different directories,
 - **Docker Compose:** Runs both services on a shared bridge network, exposing the frontend on port 3000 and the backend on port 8000. Added depends_on to ensure the backend starts before the frontend.
 
 ### Build and deployment
-- Built separate frontend and backend images tagged under `mwakazi/ticketing-system`. Used Docker Compose to start and connect both services.
+- Built separate frontend and backend images tagged under `mwakazi/ticketing-system`, then utitlised Docker Compose to start and connect both services.
 
 - Used `--no-cache` during builds to ensure a clean build without reusing cached layers.
-- I also configured the frontend to proxy API requests to the backend using its Compose service name over the shared network.
+- Frontend was set to proxy API requests to the backend using its Compose service name over the shared network.
 
 ### Challenges
 The backend runs as a non-root user (UID 10001), so it initially could not write to the host-mounted uploads directory. I resolved this by creating the directory and assigning ownership to UID 10001, allowing uploads while keeping the container running as a non-root user.
@@ -74,7 +71,7 @@ I used AI to help review the Dockerfiles and Docker Compose configuration and tr
 
 ## Task 3: Cloud Infrastructure and Task 5: Infrastructure as code (IaC)
 **Total time spent:** 4 hours
-Both Task 3 is about provisioning cloud infrastructure and Task 5 focuses on managing it using Infrastructure as Code (IaC) with Terraform. I combined these tasks by using Terraform to provision and manage the necessary AWS resources for the project.
+Task 3 is about provisioning cloud infrastructure and Task 5 focuses on managing it using Infrastructure as Code (IaC) with Terraform. I combined these tasks by using Terraform to provision and manage the necessary AWS resources for the project.
 
 ### What I built
 Provisioned an Ubuntu 24.04 EC2 instance on AWS using Terraform.
@@ -95,7 +92,7 @@ automatically configured the web server during startup.
 - Accessed the customized landing page through the public IP.
 - Verified security group and UFW firewall rules.
 ### Challenge: Public IP connectivity
-During EC2 provisioning, I could not log in to the instance using the public IP Terraform provided. I used AI to investigate the issue, which highlighted that the assigned IP address was unusual and not globally routable. The issue was caused by relying on automatic public IP assignment. I resolved it by allocating an Elastic IP and updating Terraform to manage it explicitly using the `aws_eip` resource and `aws_eip_association`. After applying the changes, I received a new public IP and successfully logged in to the instance.
+During EC2 provisioning, I could not log in to the instance using the public IP Terraform provided. I used AI to investigate the issue, which highlighted that the assigned IP address was unusual and not globally routable. The issue was caused by relying on automatic public IP assignment. I resolved it by allocating an Elastic IP and updating Terraform to manage it explicitly using the `aws_eip` resource and `aws_eip_association` as per the task requirments, I had overlooked that point. After applying the changes, I received a new static public IP and successfully logged in to the instance.
 
 ## Task 4: Cloud Storage and Networking
 **Total time spent:** 3 hours
@@ -111,7 +108,7 @@ Provisioned secure AWS S3 storage using Terraform.
 - SSM Parameter Store for securely storing bucket configuration.
 
 ### Storage operations
-Used the AWS CLI:
+Used the AWS CLI commands as below:
 - To upload: (aws s3 cp <local_file> s3://<bucket_name>/<object_key>)
 - To list: (aws s3 ls s3://<bucket_name>/)
 - To retrieve: (aws s3 cp s3://<bucket_name>/<object_key> <local_file>)
@@ -134,7 +131,7 @@ Implemented GitHub Actions workflows to test, build and deploy the ticketing sys
 - `main` deploys to production (`prod`).
 - `release` deploys to UAT (`uat`).
 - Image tags use the service, environment and commit SHA.
-- Previous and latest image versions are recorded in [deployment-manifests/prod_images_trucker.yaml](deployment-manifests/prod_images_trucker.yaml) for rollback.
+- Previous and latest image versions are recorded in [deployment-manifests/prod_images_trucker.yaml](deployment-manifests/prod_images_trucker.yaml) for easy rollback.
 - The deployment workflow verifies the source branch matches the target environment before updating the manifest.
 
 ### Cloud integration
@@ -153,17 +150,13 @@ Ansible configures the server, Docker, Nginx and monitoring services for initial
 
 ### Verification
 
-- Verified that a merge to `release` triggered the build and image push.
+- Verified that a merge to `release` triggered the build, image push and rollout to the ec2 running the services.
 - Confirmed the manifest workflow updated the UAT Compose file and committed the new image tag.
-- Checked the AWS IAM role and its trust policy using the AWS CLI.
 
 ### Challenges
+- **OIDC authentication:** AWS authentication failed because the Terraform trust policy had an incorrect sub claim. Fixed by inspecting the GitHub OIDC token and updating the trust policy to match the exact immutable-ID subject format.
 
-- **Dispatch permissions:** Fixed a GitHub token permission issue by granting repository Contents read and write access.
-- **Branch handling:** Corrected the workflow to use the branch provided by the dispatch instead of assuming `master`.
-- **Branch protection:** Configured the workflow to use a token owner with permission to bypass the branch protection rule.
-- **OIDC authentication:** Fixed the `sub` claim in the Terraform trust policy. A temporary workflow step that printed the token claims showed the repository uses GitHub's immutable-ID subject format (`repo:<owner>@<owner_id>/<repo>@<repo_id>:ref:refs/heads/release`), so the trust policy now matches that exact value.
-- **Service detection:** Explicitly passed the service name because both images use the same Docker Hub repository.
+- **Service detection:** The workflow could not distinguish between services because both used the same Docker Hub repository. Fixed by explicitly passing the service name to the workflow.
 
 ### How AI was used
 
@@ -184,9 +177,9 @@ deployed by Ansible [Infra/Configuration](Infra/Configuration), so a rebuilt VM 
 | nginx-exporter | HTTP request count and connections from nginx `stub_status`. |
 | Alertmanager | Groups alerts and sends them to the backend. |
 | Grafana | Dashboards and alert view. Datasources: Prometheus, Alertmanager, Loki. |
-| Loki and Alloy | Container logs (already in place), searched from Grafana. |
+| Loki and Alloy | Container logs collected by Alloy, aggregated by Loki and searched from Grafana. |
 
-**Risk:** Logs stored on disk, which is not durable and may be lost if the VM fails, should be stored external at some point (e.g., S3 or a centralized logging service).
+**Risk:** Crucial highlight here is that app logs stored on disk, which is not durable and may be lost if the VM fails, normally they should be stored externally (e.g., S3 or a centralized logging service).
 
 Ansible role [deploy-prometheus](Infra/Configuration/roles/deploy-prometheus) runs the metrics containers on the shared `monitoring` Docker network.
 <br>
@@ -251,8 +244,7 @@ AI came into play for generating the:
 ## Task 7: Linux Virtualization and Hypervisors
 **Total time spent:** 1 hour
 ### What I built
-
-Because I already run a homelab on **Proxmox VE**, I did not need to install a new hypervisor. Proxmox VE is a Debian-based Linux distribution that uses **KVM/QEMU** for full virtualization, so it satisfies the task requirement to use KVM or another hypervisor.
+This task was done in my already existig homelab running **Proxmox VE** that uses **KVM/QEMU** for full virtualization.
 
 I reused the Terraform VM code from an earlier Proxmox homelab setup and adapted it for this task. The deployment has two parts:
 
