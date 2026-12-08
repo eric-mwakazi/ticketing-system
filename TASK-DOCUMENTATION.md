@@ -115,10 +115,12 @@ Provisioned secure AWS S3 storage using Terraform.
 
 ### Storage operations
 Used the AWS CLI commands as below:
-- To upload: (aws s3 cp <local_file> s3://<bucket_name>/<object_key>)
-- To list: (aws s3 ls s3://<bucket_name>/)
-- To retrieve: (aws s3 cp s3://<bucket_name>/<object_key> <local_file>)
-- To delete: (aws s3 rm s3://<bucket_name>/<object_key>)
+- To upload: (aws s3 cp test-data/upload/sample.txt \
+s3://ticketing-dev-attachments-767397967938/attachments/sample.txt \
+--region us-east-1)
+- To list: (aws s3 ls s3://ticketing-dev-attachments-767397967938/attachments/ \
+--region us-east-1)
+- To retrieve: (aws s3 cp s3://ticketing-dev-attachments-767397967938/attachments/sample.txt test-data/download/downloaded-sample.txt --region us-east-1)
 
 I also verified that the backend could access S3 using short-lived AWS credentials without storing permanent access keys in the repository.
 ### Challenges
@@ -266,7 +268,7 @@ The usage steps and prerequisites are in [Infra/TASK7/README.md](Infra/TASK7/REA
 ### Verification
 
 - `terraform fmt -check` and `terraform validate` pass.
-- `terraform state list` tracks only `proxmox_vm_qemu.devops_vm[0]`.
+- `terraform state list` tracks only `proxmox_vm_qemu.devops-vm-node-01[0]`.
 - On the Proxmox host, `qm list` shows `devops-vm` after `terraform apply`.
 - Confirmed SSH with `ssh eric@192.168.1.83`, then checked `hostnamectl` and `ip -4 addr`.
 

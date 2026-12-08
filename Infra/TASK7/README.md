@@ -19,7 +19,7 @@ address, and sets the VM's CPU, memory, and disk allocation.
 | `ssh_keys` | yes | — | List of SSH public keys authorized for `ciuser` |
 | `nameserver` | no | `8.8.8.8 1.1.1.1` | Space-separated DNS servers assigned to the VM |
 | `START_VMID` | no | `802` | Base VMID; the DevOps VM gets `START_VMID + 7` |
-| `devops_vm` | no | `1` | Number of DevOps VMs to create |
+| `devops-vm-node-01` | no | `1` | Number of DevOps VMs to create |
 
 ### `terraform.tfvars`
 
@@ -38,7 +38,7 @@ ssh_keys = [
 # ciuser     = "eric"
 # nameserver = "8.8.8.8 1.1.1.1"
 # START_VMID = 802
-# devops_vm  = 1
+# devops-vm-node-01  = 1
 ```
 
 Do not commit `terraform.tfvars` or `terraform.tfstate`; both are covered by
@@ -106,7 +106,7 @@ Do not commit `terraform.tfvars` or `terraform.tfstate`; both are covered by
 
 ```bash
 terraform validate        # passes locally without contacting Proxmox
-terraform state list      # should list only devops_vm[0]
+terraform state list      # should list only devops-vm-node-01[0]
 qm list                   # on the Proxmox host
 ssh eric@192.168.1.83 'hostnamectl && ip -4 addr'
 ```

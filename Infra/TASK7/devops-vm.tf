@@ -1,14 +1,14 @@
-// The resource was previously named `devops_vm_node`. This block lets an
+// The resource was previously named `devops-vm-node-01_node`. This block lets an
 // existing state file (if restored) keep managing the same VM after the rename
 // instead of planning to destroy and recreate it.
 moved {
-  from = proxmox_vm_qemu.devops_vm_node
-  to   = proxmox_vm_qemu.devops_vm
+  from = proxmox_vm_qemu.devops-vm-node-01_node
+  to   = proxmox_vm_qemu.devops-vm-node-01
 }
 
 // Define the Proxmox VM resource
-resource "proxmox_vm_qemu" "devops_vm" {
-  count = var.devops_vm
+resource "proxmox_vm_qemu" "devops-vm-node-01" {
+  count = var.devops-vm-node-01
 
   name        = "devops-vm-node-0${count.index + 1}"
   desc        = "DevOps utility VM"

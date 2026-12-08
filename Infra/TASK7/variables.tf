@@ -38,7 +38,7 @@ variable "START_VMID" {
   default     = 802
 }
 
-variable "devops_vm" {
+variable "devops-vm-node-01" {
   description = "Number of DevOps VMs to create"
   type        = number
   default     = 1
