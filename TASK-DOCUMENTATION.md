@@ -93,58 +93,7 @@ flowchart TD
 ## Repository Layout
 
 The repository is organized around application development, infrastructure provisioning, configuration management, deployment automation and operational documentation.
-Full repository layout here: [project-structured.txt](project-structured.txt):
-```text
-ticketing-system/
-│
-├── backend/
-│   ├── app/
-│   ├── tests/
-│   ├── Dockerfile
-│   └── requirements.txt
-│
-├── frontend/
-│   ├── src/
-│   ├── Dockerfile
-│   └── nginx.conf
-│
-├── deployment-manifests/
-│   ├── uat/
-│   │   ├── docker-compose.yml
-│   │   └── prod_images_trucker.yaml
-│   └── prod/
-│       └── prod_images_trucker.yaml
-│
-├── Infra/
-│   ├── Provision/
-│   │   └── ssm-deploy.tf
-│   │
-│   ├── Configuration/
-│   │   ├── roles/
-│   │   │   └── deploy-prometheus/
-│   │   └── vars/
-│   │
-│   └── TASK7/
-│       ├── cloudinitVM.sh
-│       └── README.md
-│
-├── docs/
-│   ├── incident-response.md
-│   └── alert-email-testing.md
-│
-├── test-data/
-│   ├── upload/
-│   └── download/
-│
-├── .github/
-│   └── workflows/
-│
-├── docker-compose.yml
-└── TASK-DOCUMENTATION.md
-```
-
-*The layout above highlights the main components and evidence paths relevant to the implementation.*
-
+Full repository layout here: [project-structured.txt](project-structured.txt)
 ---
 
 ## Task 1: Version Control Integration
