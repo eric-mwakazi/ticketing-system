@@ -7,19 +7,19 @@
     - "{{ playbook_dir }}/vars/secrets.yml"
 
   pre_tasks:
-    - name: Update and upgrade apt packages
-      apt:
-        update_cache: yes
-        upgrade: dist
-      become: yes
+    # - name: Update and upgrade apt packages
+    #   apt:
+    #     update_cache: yes
+    #     upgrade: dist
+    #   become: yes
 
-    - name: Install base packages
-      apt:
-        name:
-          - python3-pip
-          - curl
-        state: present
-      become: yes
+    # - name: Install base packages
+    #   apt:
+    #     name:
+    #       - python3-pip
+    #       - curl
+    #     state: present
+    #   become: yes
 
   roles:
     - install-docker
@@ -29,3 +29,4 @@
     - deploy-app
     - deploy-nginx
     - deploy-alloy
+    - deploy-alert-email

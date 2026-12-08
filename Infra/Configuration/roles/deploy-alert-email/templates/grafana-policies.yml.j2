@@ -1,0 +1,12 @@
+apiVersion: 1
+
+# A policy without matchers is the default policy: every alert is routed to email.
+policies:
+  - orgId: 1
+    receiver: {{ alert_email_contact_point }}
+    group_by:
+      - grafana_folder
+      - alertname
+    group_wait: {{ alert_email_group_wait }}
+    group_interval: {{ alert_email_group_interval }}
+    repeat_interval: {{ alert_email_repeat_interval }}

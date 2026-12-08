@@ -209,14 +209,9 @@ Thresholds are Ansible variables.
 | HighRequestRate | Above 50 requests per second for 5 min | warning |
 
 **Delivery:**
-- Alertmanager posts each alert to `POST /api/alerts/webhook` on the backend.
-- The backend stores it and
-streams it to admins on the **Alerts** page in the app (Server-Sent Events, with reconnect that does not lose
-events).
-- The endpoint is protected by API keys that admins create in the app with a lifetime of a day, week,
-month or a custom date.
-- Only a hash of the key is stored, and keys can be revoked. Alerts also appear in Grafana
-and Prometheus if delivery fails.
+- Alertmanager and Grafana send alerts by email using the SMTP settings configured by `deploy-alert-email`.
+- Recipients are set with `ALERT_EMAIL_TO` in `Infra/Configuration/vars/secrets.yml`.
+- Alerts also appear in Grafana and Prometheus if email delivery fails.
 
 ### Incident response
 
@@ -227,7 +222,7 @@ This covers severity levels, roles, an eight-step procedure (detect, acknowledge
 Done:
 - In Prometheus (`127.0.0.1:9090/targets`), check that `node`, `nginx` and `prometheus` confirmed its status as up.
 - In Grafana I open `VM overview` and confirm the panels show data.
-- Triggered alerts, used the stress-ng tool for CPU, and confirmed it appears on the app's Alerts page and later shows as resolved.
+- Triggered alerts, used the stress-ng tool for CPU, and confirmed the alert appears in Grafana and arrives by email, then later shows as resolved.
 - Stopped nginx and confirmed `MonitoringTargetDown` fires.
 
 ### Limitations

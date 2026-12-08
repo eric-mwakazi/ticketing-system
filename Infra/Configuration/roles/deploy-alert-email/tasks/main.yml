@@ -1,0 +1,178 @@
+---
+- name: Check the email alert configuration is complete
+  assert:
+    that:
+      - alert_email_smtp_host | length > 0
+      - alert_email_smtp_port | int > 0
+      - alert_email_from | length > 0
+      - alert_email_to | length > 0
+    fail_msg: >-
+      Email alerts are enabled but incomplete. Set ALERT_EMAIL_TO and the
+      ALERT_EMAIL_SMTP_* values in vars/secrets.yml (see vars/secrets.yml.example).
+  when: alert_email_enabled | bool
+
+- name: Check that Grafana and Prometheus are deployed
+  stat:
+    path: "{{ item }}/docker-compose.yml"
+  loop:
+    - "{{ grafana_dir }}"
+    - "{{ prometheus_dir }}"
+  register: alert_email_stacks
+
+- name: Require the Grafana and Prometheus stacks
+  assert:
+    that:
+      - alert_email_stacks.results | selectattr('stat.exists') | list | length == 2
+    fail_msg: >-
+      Run deploy-prometheus and deploy-grafana before deploy-alert-email.
+  when: alert_email_enabled | bool
+
+# ---------------------------------------------------------------------------
+# Grafana: SMTP, email contact point and default notification policy
+# ---------------------------------------------------------------------------
+
+- name: Create Grafana alerting provisioning directory
+  file:
+    path: "{{ grafana_dir }}/provisioning/alerting"
+    state: directory
+    mode: "0755"
+  become: yes
+  when: alert_email_enabled | bool
+
+- name: Provision Grafana email contact point
+  template:
+    src: grafana-contactpoints.yml.j2
+    dest: "{{ grafana_dir }}/provisioning/alerting/contactpoints.yml"
+    mode: "0644"
+  become: yes
+  register: alert_email_grafana_contactpoint
+  when: alert_email_enabled | bool
+
+- name: Route Grafana alerts to the email contact point by default
+  template:
+    src: grafana-policies.yml.j2
+    dest: "{{ grafana_dir }}/provisioning/alerting/policies.yml"
+    mode: "0644"
+  become: yes
+  register: alert_email_grafana_policy
+  when: alert_email_enabled | bool
+
+- name: Write Grafana SMTP settings
+  template:
+    src: grafana.env.j2
+    dest: "{{ grafana_dir }}/.env.email"
+    mode: "0600"
+  no_log: true
+  become: yes
+  register: alert_email_grafana_env
+  when: alert_email_enabled | bool
+
+- name: Add SMTP settings and alerting provisioning mount to Grafana
+  template:
+    src: grafana-docker-compose.override.yml.j2
+    dest: "{{ grafana_dir }}/docker-compose.override.yml"
+    mode: "0644"
+  become: yes
+  register: alert_email_grafana_compose
+  when: alert_email_enabled | bool
+
+# ---------------------------------------------------------------------------
+# Prometheus: Alertmanager email receiver
+# ---------------------------------------------------------------------------
+
+- name: Write Alertmanager email configuration
+  template:
+    src: alertmanager.yml.j2
+    dest: "{{ prometheus_dir }}/alertmanager-email.yml"
+    mode: "0600"
+    owner: "{{ prometheus_uid | default(65534) }}"
+    group: "{{ prometheus_gid | default(65534) }}"
+  no_log: true
+  become: yes
+  register: alert_email_alertmanager_config
+  when: alert_email_enabled | bool
+
+- name: Mount the email configuration in Alertmanager
+  template:
+    src: alertmanager-docker-compose.override.yml.j2
+    dest: "{{ prometheus_dir }}/docker-compose.override.yml"
+    mode: "0644"
+  become: yes
+  register: alert_email_alertmanager_compose
+  when: alert_email_enabled | bool
+
+# ---------------------------------------------------------------------------
+# Apply
+# ---------------------------------------------------------------------------
+
+- name: Apply the Grafana email alerting configuration
+  command: docker compose up -d --force-recreate
+  args:
+    chdir: "{{ grafana_dir }}"
+  become: yes
+  when:
+    - alert_email_enabled | bool
+    - alert_email_grafana_contactpoint.changed or
+      alert_email_grafana_policy.changed or
+      alert_email_grafana_env.changed or
+      alert_email_grafana_compose.changed
+
+- name: Apply the Alertmanager email configuration
+  command: docker compose up -d --force-recreate
+  args:
+    chdir: "{{ prometheus_dir }}"
+  become: yes
+  when:
+    - alert_email_enabled | bool
+    - alert_email_alertmanager_config.changed or alert_email_alertmanager_compose.changed
+
+- name: Wait for Grafana after enabling email alerts
+  uri:
+    url: "http://{{ grafana_bind_address | default('127.0.0.1') }}:{{ grafana_http_port | default(3001) }}/grafana/api/health"
+    status_code: 200
+  register: alert_email_grafana_health
+  retries: 12
+  delay: 5
+  until: alert_email_grafana_health.status == 200
+  changed_when: false
+  when: alert_email_enabled | bool
+
+- name: Wait for Alertmanager after enabling email alerts
+  uri:
+    url: "http://{{ alertmanager_bind_address | default('127.0.0.1') }}:{{ alertmanager_http_port | default(9093) }}/-/ready"
+    status_code: 200
+  register: alert_email_alertmanager_ready
+  retries: 12
+  delay: 5
+  until: alert_email_alertmanager_ready.status == 200
+  changed_when: false
+  when: alert_email_enabled | bool
+
+# ---------------------------------------------------------------------------
+# Turn email alerting off again when ALERT_EMAIL_TO is unset
+# ---------------------------------------------------------------------------
+
+- name: Remove email alerting configuration files
+  file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ grafana_dir }}/docker-compose.override.yml"
+    - "{{ grafana_dir }}/.env.email"
+    - "{{ grafana_dir }}/provisioning/alerting/contactpoints.yml"
+    - "{{ grafana_dir }}/provisioning/alerting/policies.yml"
+    - "{{ prometheus_dir }}/docker-compose.override.yml"
+    - "{{ prometheus_dir }}/alertmanager-email.yml"
+  register: alert_email_removed
+  become: yes
+  when: not (alert_email_enabled | bool)
+
+- name: Stop sending alerts by email
+  command: docker compose up -d --force-recreate
+  args:
+    chdir: "{{ item }}"
+  loop: "{{ alert_email_stacks.results | selectattr('stat.exists') | map(attribute='item') | list }}"
+  become: yes
+  when:
+    - not (alert_email_enabled | bool)
+    - alert_email_removed.changed

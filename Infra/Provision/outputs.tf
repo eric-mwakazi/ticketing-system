@@ -1,5 +1,6 @@
 
 output "instance_id" {
+  description = "Set as the GitHub repository variable SSM_INSTANCE_ID."
   value = aws_instance.web.id
 }
 
@@ -73,4 +74,8 @@ output "backend_env_direct" {
     S3_REGION=${var.aws_region}
     S3_PRESIGN_EXPIRE_MINUTES=${var.presign_expire_minutes}
   EOT
+}
+output "github_deploy_role_arn" {
+  description = "Set as the GitHub repository variable AWS_DEPLOY_ROLE_ARN."
+  value       = aws_iam_role.github_deploy.arn
 }

@@ -1,8 +1,8 @@
 # Incident response runbook
 
-For the ticketing system on the EC2 VM. Alerts come from Prometheus through Alertmanager and appear in
-the app's **Alerts** page (admins), in Grafana (`/grafana/`, Alerting > Alert rules) and at
-`127.0.0.1:9090/alerts` on the VM.
+For the ticketing system on the EC2 VM. Alerts come from Prometheus through Alertmanager and from
+Grafana, are delivered by email, and are also visible in Grafana (`/grafana/`, Alerting > Alert rules)
+and at `127.0.0.1:9090/alerts` on the VM.
 
 ## Severity
 
@@ -24,13 +24,13 @@ With a small team one person can hold several roles, but name them.
 
 ## Procedure
 
-1. **Detect.** An alert arrives, or a user reports a problem. Check the Alerts page or Grafana.
+1. **Detect.** An alert arrives, or a user reports a problem. Check the alert email or Grafana.
 2. **Acknowledge.** Say in the team channel who is looking at it. Note the time. Write the start of a timeline.
 3. **Assess.** Open the `VM overview` dashboard. Is the app reachable (`http://<VM_IP>/`, `/api/healthz`)? Which resource is wrong? Did anything change in the last hour (deploy, config)? Set the severity.
 4. **Communicate.** For SEV1 and SEV2, post a short status: what users see, that you are investigating, when the next update comes.
 5. **Mitigate first.** Restore service before finding the root cause. Prefer the safest reversible action: roll back, restart a container, free disk space.
 6. **Investigate.** Use logs in Grafana (Explore > Loki, filter by `container`), then metrics. Change one thing at a time and write it in the timeline.
-7. **Resolve.** Confirm the alert resolved (the Alerts page shows a "Resolved" event) and the app works end to end: log in, open a ticket, upload a file.
+7. **Resolve.** Confirm the alert resolved (Grafana shows a "Resolved" event) and the app works end to end: log in, open a ticket, upload a file.
 8. **Review.** For SEV1, and for any SEV2 that repeated, write a blameless post-mortem within 3 working days (template below).
 
 ## Alert playbooks
@@ -64,11 +64,12 @@ the previous tag.
 2. Put it back in [deployment-manifests/docker-compose.yaml](../deployment-manifests/docker-compose.yaml) through a revert commit, and let the pipeline deploy it. In an emergency, edit the file on the VM and run `docker compose up -d` there, then commit the same change.
 3. Confirm `/api/healthz` returns 200 and the alert resolves.
 
-### No alerts arrive in the app
+### No alert emails arrive
 
-- The API key may have expired. Admins create keys in **Alerts > API keys**. Put the new key in `ALERT_WEBHOOK_API_KEY` in `Infra/Configuration/vars/secrets.yml` and re-run the playbook.
-- Check Alertmanager: `docker logs alertmanager` (look for 401 or connection errors).
-- Alerts still show in Grafana and Prometheus when delivery fails.
+- Check Alertmanager: `docker logs alertmanager` (look for SMTP or connection errors).
+- Test the Grafana contact point: Alerting > Contact points > `email-alerts` > Test.
+- Confirm `ALERT_EMAIL_TO` and the `ALERT_EMAIL_SMTP_*` values in `Infra/Configuration/vars/secrets.yml`, then re-run the playbook.
+- Alerts still show in Grafana and Prometheus when email delivery fails.
 
 ## Post-mortem template
 

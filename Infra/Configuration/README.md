@@ -13,6 +13,7 @@ Configures the VM that runs the ticketing system, Loki, Alloy, Prometheus and Gr
 | `deploy-app` | Backend (`:8000`) and frontend (`:3000`) from `deployment-manifests/docker-compose.yaml` |
 | `deploy-nginx` | Host nginx, routes below |
 | `deploy-alloy` | Alloy, ships container logs to Loki |
+| `deploy-alert-email` | Email alerts from Grafana (contact point + default policy) and Alertmanager |
 
 Host nginx (`templates/nginx/ticketing-system.conf`):
 
@@ -56,7 +57,7 @@ ansible --version
 2. Create the secrets and backend env files:
    ```bash
    cd Infra/Configuration
-   cp -n vars/secrets.yml.example vars/secrets.yml    # set LOKI_* and GRAFANA_* values
+   cp -n vars/secrets.yml.example vars/secrets.yml    # set LOKI_*, GRAFANA_* and optional ALERT_EMAIL_* values
    cp -n ../../be/.env.example ../../be/.env          # set backend values (-n keeps an existing file)
    ```
 3. Check that the playbook parses and the VM is reachable:
@@ -86,5 +87,6 @@ Infra/Configuration/
     ├── deploy-grafana/
     ├── deploy-app/
     ├── deploy-nginx/
-    └── deploy-alloy/
+    ├── deploy-alloy/
+    └── deploy-alert-email/
 ```

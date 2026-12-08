@@ -1,0 +1,11 @@
+# Managed by the deploy-alert-email role. Docker Compose merges this with
+# docker-compose.yml. The config file lives at a separate path so the base
+# alertmanager.yml written by deploy-prometheus is left untouched.
+services:
+  alertmanager:
+    command:
+      - --config.file=/etc/alertmanager/alertmanager-email.yml
+      - --storage.path=/alertmanager
+      - --web.listen-address=:9093
+    volumes:
+      - ./alertmanager-email.yml:/etc/alertmanager/alertmanager-email.yml:ro
