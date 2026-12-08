@@ -23,8 +23,6 @@
 10. [Task 8: Linux Virtualization and Hypervisors](#task-8-linux-virtualization-and-hypervisors)
 11. [Security](#security)
 12. [Cost Control](#cost-control)
-13. [Deliverables and Verification Checklist](#deliverables-and-verification-checklist)
-14. [Limitations and Next Steps](#limitations-and-next-steps)
 
 ---
 
