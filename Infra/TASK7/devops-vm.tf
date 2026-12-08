@@ -56,7 +56,7 @@ resource "proxmox_vm_qemu" "devops-vm-node-01" {
 
   # Setup the ip address using cloud-init.
   # Keep in mind to use the CIDR notation for the ip.
-  ipconfig0 = "ip=192.168.1.${83 + count.index}/24,gw=192.168.1.1"
+  ipconfig0 = "ip=192.168.0.${83 + count.index}/24,gw=192.168.0.1"
 
   // Cloud-Init Disk
   disk {
