@@ -80,7 +80,7 @@ flowchart TD
 | Terraform | AWS infrastructure provisioning and IAM configuration |
 | AWS OIDC | Short-lived authentication for GitHub Actions |
 | AWS SSM | Remote command execution and configuration storage |
-| EC2 | Application hosting |
+| EC2 | Application hosting/Computing |
 | Ansible | Server configuration, Docker, Nginx and monitoring setup |
 | S3 | Private attachment storage |
 | Prometheus | Infrastructure metrics and alert evaluation |
