@@ -557,7 +557,7 @@ The deployment has two parts:
 - **VM deployment:** [Infra/TASK7](Infra/TASK7) contains the Terraform configuration that clones `baseVm` and creates `devops-vm-node-01` with:
   - Ubuntu cloud-init Linux.
   - 1 vCPU, 1 GB RAM, 20 GB disk.
-  - Static IP `192.168.0.83/24`, gateway `192.168.0.1`, DNS `8.8.8.8` / `1.1.1.1`.
+  - Static IP `192.168.1.83/24`, gateway `192.168.1.1`, DNS `8.8.8.8` / `1.1.1.1`.
   - SSH user `eric` with my public keys.
   - Proxmox guest agent, `onboot` and a serial console.
 
@@ -568,7 +568,7 @@ The usage steps and prerequisites are in [Infra/TASK7/README.md](Infra/TASK7/REA
 - `terraform fmt -check` and `terraform validate` pass.
 - `terraform state list` tracks only `proxmox_vm_qemu.devops-vm-node-01[0]`.
 - On the Proxmox host, `qm list` shows `devops-vm` after `terraform apply`.
-- Confirmed SSH with `ssh eric@192.168.0.83`, then checked `hostnamectl` and `ip -4 addr`.
+- Confirmed SSH with `ssh eric@192.168.1.83`, then checked `hostnamectl` and `ip -4 addr`.
 
   <img src="assets/images/devops-vm-node-01.png" alt="DevOps VM Node 01" style="max-width:100%;">
 
