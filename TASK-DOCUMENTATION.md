@@ -43,7 +43,7 @@
 
 ## Architecture Overview
 
-The solution uses GitHub Actions for CI/CD, Docker Hub for container image storage, AWS Systems Manager for remote deployment, and EC2 to host the application.
+I used GitHub Actions for CI/CD, Docker Hub for container image storage, AWS Systems Manager for remote deployment, and EC2 to host the application.
 
 Terraform provisions the AWS infrastructure, while Ansible configures the server and its supporting services.
 
