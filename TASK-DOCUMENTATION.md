@@ -92,13 +92,13 @@ flowchart TD
 
 ## Repository Layout
 
-The repository is organized around application development, infrastructure provisioning, configuration management, deployment automation and operational documentation.
+The repository is organized around application development (be and fe directory), infrastructure provisioning(Infra/Provision directory), configuration management and deployment automation in ((Infra/Configuration director).
 
 Full repository layout here: [project-structured.txt](project-structured.txt)
 
 ## Task 1: Version Control Integration
 
-**Time spent:** 16 hours (11 hours backend, 5 hours frontend). This covers building the sample application and wiring it into the Git workflow.
+**Time spent:** 16 hours (11 hours backend, 5 hours frontend). This covers building the sample ticketing application and wiring it into the Git workflow.
 
 ### What I built
 
@@ -113,10 +113,11 @@ Developed a ticketing system where users can submit tickets with attachments, as
 ### Repository and workflow
 
 - Initialized the repository locally and pushed it to GitHub over SSH: `git@github.com:eric-mwakazi/ticketing-system.git`.
-- `release` is the default branch; `main` is production. Feature work is merged through numbered pull requests, so the history keeps both the PR number and branch context.
+- `release` is the default branch; `main` is production. Feature work is merged through numbered pull requests.
+
 - Protected both branches: 3 approvals for `main`, 1 for `release`, with an administrator bypass.
 <img src="assets/images/directmerge-blocked.png" alt="Direct merge blocked">
-- Commits follow a light Conventional Commits style (`feat(be): ...`, `test(be): ...`, `feat(infra): ...`), with separate bot commits for image-tag updates.
+- Commits follow a light Conventional Commits style (`feat(be): ...`, `test(be): ...`, `feat(infra): ...`).
 - Added per-area `.gitignore` rules so secrets, virtual environments, caches, uploads and Terraform artifacts never enter Git; only `*.example` files are committed.
 - Designed database ERD to model tickets, users, roles, teams, and attachments.
 <img src="assets/db/ticketing-system.png" alt="Database ERD" style="max-width:100%;">
