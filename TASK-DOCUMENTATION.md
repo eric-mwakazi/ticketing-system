@@ -131,11 +131,10 @@ Local development uses `.env` files, while cloud deployments use SSM Parameter S
 ### Challenges
 
 - **Storage portability:** Supporting local disk and S3 storage without maintaining separate application implementations.
-- **Dependency management:** Keeping `pyproject.toml` and `requirements.txt` consistent across Docker and Vercel deployments proved challenging.
 
 ### How AI was used
 
-I used Kiro (model choice set to Auto) to generate most of the application code, including backend endpoints and frontend components.
+I used Kiro (Model choice set to Auto) to generate most of the application code, including backend endpoints and frontend components.
 
 The architectural decisions came from me, including the technology stack, authentication approach, storage strategy, notification handling and password reset design. I reviewed, tested and refined the generated code, and ran quality checks before merging changes.
 
