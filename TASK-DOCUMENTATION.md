@@ -117,11 +117,15 @@ Developed a ticketing system where users can submit tickets with attachments, as
 
 - Protected both branches: 3 approvals for `main`, 1 for `release`, with an administrator bypass.
 <img src="assets/images/directmerge-blocked.png" alt="Direct merge blocked">
+
 - Commits follow a light Conventional Commits style (`feat(be): ...`, `test(be): ...`, `feat(infra): ...`).
 - Added per-area `.gitignore` rules so secrets, virtual environments, caches, uploads and Terraform artifacts never enter Git; only `*.example` files are committed.
+  
 - Designed database ERD to model tickets, users, roles, teams, and attachments.
 <img src="assets/db/ticketing-system.png" alt="Database ERD" style="max-width:100%;">
+
 - Find the detailed database ERD diagram here [assets/db/ticketing-system.pdf](assets/db/ticketing-system.pdf).
+
 ### Storage and secrets
 
 Implemented configurable local and AWS S3 storage(with terraform). When enabled, attachments are stored in S3, configuration is retrieved from SSM Parameter Store, and files are accessed through presigned URLs. When disabled, files are stored locally and served from `/files/`.
@@ -182,10 +186,13 @@ After docker compose finished deploying, I opened my browser and visited `localh
   
 - Login Page
 <img src="assets/images/login.png" alt="Login Page" style="max-width:100%;">
+
 - Normal User
 <img src="assets/images/normal-user.png" alt="Normal User" style="max-width:100%;">
+
 - Admin User
 <img src="assets/images/admin-user.png" alt="Admin User" style="max-width:100%;">
+
 - Backend Swagger UI
 <img src="assets/images/backend-swagger.png" alt="Backend Swagger UI" style="max-width:100%;">
 
@@ -246,13 +253,16 @@ Cloud-init/user data automatically configured the web server during startup.
 <img src="assets/images/public-ip.png" alt="Public IP" style="max-width:100%;">
 
 - Verified SSH connectivity.
+  
 <img src="assets/images/ssh-connectivity.png" alt="SSH Connectivity" style="max-width:100%;">
 <img src="assets/images/ssh-connectivity1.png" alt="SSH Connectivity" style="max-width:100%;">
+
 - Confirmed Nginx was running.
 <img src="assets/images/nginx-running1.png" alt="Nginx Running" style="max-width:100%;">
 
 - Accessed the customized landing page through the public IP.
 <img src="assets/images/nginx-running.png" alt="Nginx Running" style="max-width:100%;">
+
 - Verified security group and UFW firewall rules.
 <img src="assets/images/security-group-ufw.png" alt="Security Group and UFW Rules" style="max-width:100%;">
 
@@ -279,8 +289,10 @@ Provisioned secure AWS S3 storage using Terraform.
 
 - S3 Buckets
 <img src="assets/images/s3-bucket.png" alt="S3 Buckets" style="max-width:100%;">
+
 - VPC
 <img src="assets/images/vpc.png" alt="VPC" style="max-width:100%;">
+
 - Private attachments bucket with all public access blocked.
 - SSE-S3 encryption and bucket versioning.
 - HTTPS-only access enforced through bucket policy.
@@ -349,12 +361,14 @@ Implemented GitHub Actions workflows to test, build and deploy the ticketing sys
 
 - AWS Systems Manager (SSM) deploys the updated images to EC2 without SSH access or permanent AWS credentials.
 <img src="assets/images/github-actions-ssm-deploy.png" alt="GitHub Actions SSM Deploy" style="max-width:100%;">
+
 - Image updated in the EC2 instance via SSM commands.
   Before the deployment, the EC2 instance had the previous image version.
   <img src="assets/images/github-actions-ssm-deploy-before.png" alt="GitHub Actions SSM Deploy Before" style="max-width:100%;">
 
   After the deployment, the result of the SSM command execution is shown below.
   <img src="assets/images/github-actions-ssm-deploy-result.png" alt="GitHub Actions SSM Deploy Result" style="max-width:100%;">
+  
 - [Backend release workflow here](.github/workflows/be-release.yml)
 - [Frontend release workflow here](.github/workflows/fe-release.yml)
 
